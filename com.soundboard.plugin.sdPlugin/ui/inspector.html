@@ -104,7 +104,7 @@ select,input,button{width:100%;box-sizing:border-box;padding:7px}
     }
     ws = new WebSocket(`ws://127.0.0.1:${port}`);
     ws.onopen = () => {
-      ws.send(JSON.stringify({ event: registerEvent, uuid }));
+      ws.send(JSON.stringify({ event: registerEvent, uuid: propertyInspectorUUID }));
       send("getSettings", {});
       send("sendToPlugin", { type: "refreshFiles" });
       send("sendToPlugin", { type: "refreshOutputs" });
