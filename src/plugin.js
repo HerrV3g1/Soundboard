@@ -120,18 +120,12 @@ async function listAudioOutputs() {
 async function sendFiles(context) {
   const files = await listMp3s();
   streamDeck.logger.info("Sending MP3 list to property inspector (" + files.length + " files).");
-  await streamDeck.ui.sendToPropertyInspector({
-    context,
-    payload: { type: "fileList", files, folder: SOUNDS_DIR }
-  });
+  await streamDeck.ui.sendToPropertyInspector({ type: "fileList", files, folder: SOUNDS_DIR });
 }
 async function sendOutputs(context) {
   const outputs = await listAudioOutputs();
   streamDeck.logger.info("Sending audio outputs to property inspector (" + outputs.length + " outputs).");
-  await streamDeck.ui.sendToPropertyInspector({
-    context,
-    payload: { type: "audioOutputs", outputs }
-  });
+  await streamDeck.ui.sendToPropertyInspector({ type: "audioOutputs", outputs });
 }
 function launchPlayer(command, args, env) {
   return new Promise((resolve) => {
