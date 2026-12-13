@@ -236,7 +236,7 @@ class SoundboardAction extends SingletonAction {
         "set -o pipefail",
         'ffmpeg -nostdin -hide_banner -loglevel error -i "$1" -af "volume=' + (volume / 100).toFixed(2) + '" -f wav pipe:1 |',
         output ? 'paplay --device="$2"' : 'paplay'
-      ].join(";\n");
+      ].join("\n");
       const commandArgs = ["-c", script, "soundboard", fullPath];
       if (output) commandArgs.push(output);
       const played = process.env.FLATPAK_ID
