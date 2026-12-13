@@ -108,22 +108,62 @@ async function listSinkNames() {
   if (!output) return null;
   return output.split(/\r?\n/).filter(Boolean).map((line) => line.trim().split(/\s+/)[1]).filter(Boolean);
 }
-async function ensureVirtualInputs() {
-  let sinks = await listSinkNames();
-  if (!sinks) {
-    streamDeck.logger.warn("Cannot inspect PipeWire/PulseAudio sinks; virtual voice-chat inputs were not created.");
+// Serialize initialization: the property inspector can request outputs more than once.
+let virtualInputsPromise;
+
+async function removeDuplicateSoundboardModules() {
+  const output = await runPactl(["list", "short", "modules"]);
+  if (!output) {
+    streamDeck.logger.warn("Cannot inspect PipeWire/PulseAudio modules; duplicate cleanup skipped.");
     return;
   }
-  for (const [name, description] of [["soundboard_discord", "Soundboard Discord"], ["soundboard_fluxer", "Soundboard Fluxer"]]) {
-    if (!sinks.includes(name)) {
-      const loaded = await runPactlCommand(["load-module", "module-null-sink", "sink_name=" + name, "sink_properties=device.description=" + description.replace(/ /g, "\\ ")]);
-      if (!loaded) streamDeck.logger.warn("Could not create virtual audio sink: " + name);
+
+  const seen = new Set();
+  for (const line of output.split(/\\r?\\n/).filter(Boolean)) {
+    const match = line.trim().match(/^(\\d+)\\s+(\\S+)\\s+(.*)$/);
+    if (!match) continue;
+    const [, id, moduleName, args] = match;
+    if (moduleName !== "module-null-sink" && moduleName !== "module-combine-sink") continue;
+    const sinkMatch = args.match(/(?:^|\\s)sink_name=([^\\s]+)/);
+    const sinkName = sinkMatch?.[1];
+    if (!["soundboard_discord", "soundboard_fluxer", "soundboard_both"].includes(sinkName)) continue;
+
+    const key = moduleName + ":" + sinkName;
+    if (seen.has(key)) {
+      const unloaded = await runPactlCommand(["unload-module", id]);
+      if (unloaded) streamDeck.logger.info("Removed duplicate Soundboard module " + id + " (" + key + ").");
+      else streamDeck.logger.warn("Could not remove duplicate Soundboard module " + id + " (" + key + ").");
+    } else {
+      seen.add(key);
     }
   }
-  sinks = await listSinkNames() || sinks;
-  if (sinks.includes("soundboard_discord") && sinks.includes("soundboard_fluxer") && !sinks.includes("soundboard_both")) {
-    const loaded = await runPactlCommand(["load-module", "module-combine-sink", "sink_name=soundboard_both", "slaves=soundboard_discord,soundboard_fluxer", "sink_properties=device.description=Soundboard\\ Discord\\ +\\ Fluxer"]);
-    if (!loaded) streamDeck.logger.warn("Could not create combined Discord + Fluxer audio sink.");
+}
+
+async function ensureVirtualInputs() {
+  if (virtualInputsPromise) return virtualInputsPromise;
+  virtualInputsPromise = (async () => {
+    await removeDuplicateSoundboardModules();
+    let sinks = await listSinkNames();
+    if (!sinks) {
+      streamDeck.logger.warn("Cannot inspect PipeWire/PulseAudio sinks; virtual voice-chat inputs were not created.");
+      return;
+    }
+    for (const [name, description] of [["soundboard_discord", "Soundboard Discord"], ["soundboard_fluxer", "Soundboard Fluxer"]]) {
+      if (!sinks.includes(name)) {
+        const loaded = await runPactlCommand(["load-module", "module-null-sink", "sink_name=" + name, "sink_properties=device.description=" + description.replace(/ /g, "\\\\ ")]);
+        if (!loaded) streamDeck.logger.warn("Could not create virtual audio sink: " + name);
+      }
+    }
+    sinks = await listSinkNames() || sinks;
+    if (sinks.includes("soundboard_discord") && sinks.includes("soundboard_fluxer") && !sinks.includes("soundboard_both")) {
+      const loaded = await runPactlCommand(["load-module", "module-combine-sink", "sink_name=soundboard_both", "slaves=soundboard_discord,soundboard_fluxer", "sink_properties=device.description=Soundboard\\\\ Discord\\\\ +\\\\ Fluxer"]);
+      if (!loaded) streamDeck.logger.warn("Could not create combined Discord + Fluxer audio sink.");
+    }
+  })();
+  try {
+    await virtualInputsPromise;
+  } finally {
+    virtualInputsPromise = null;
   }
 }
 async function listAudioOutputs() {
@@ -135,10 +175,13 @@ async function listAudioOutputs() {
     soundboard_fluxer: "Fluxer (virtuelles Mikrofon)",
     soundboard_both: "Discord + Fluxer (beide Mikrofone)"
   };
-  return output.split(/\r?\n/).filter(Boolean).map((line) => {
-    const name = line.trim().split(/\s+/)[1];
-    return { name, description: friendlyNames[name] || name };
-  }).filter((sink) => typeof sink.name === "string" && sink.name.length > 0);
+  const unique = new Map();
+  for (const line of output.split(/\\r?\\n/).filter(Boolean)) {
+    const name = line.trim().split(/\\s+/)[1];
+    if (typeof name !== "string" || !name || unique.has(name)) continue;
+    unique.set(name, { name, description: friendlyNames[name] || name });
+  }
+  return [...unique.values()];
 }
 async function sendFiles(context) {
   const files = await listMp3s();
