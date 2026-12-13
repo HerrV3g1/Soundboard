@@ -45,7 +45,7 @@ cd "$BUILD_DIR/repo"
 say "Abhängigkeiten installieren und Plugin bauen …"
 npm install --no-audit --no-fund
 npm run build
-[[ -f "$PLUGIN_ID/bin/plugin.cjs" ]] || die "Build fehlgeschlagen: CommonJS-Plugin-Bundle wurde nicht erzeugt."
+[[ -f "$PLUGIN_ID/bin/plugin.js" ]] || die "Build fehlgeschlagen: Plugin-Bundle wurde nicht erzeugt."
 [[ -f "$PLUGIN_ID/manifest.json" ]] || die "Plugin-Manifest fehlt."
 
 DEST="$PLUGIN_DIR/$PLUGIN_ID"
