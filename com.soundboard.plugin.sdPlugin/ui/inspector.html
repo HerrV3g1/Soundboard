@@ -87,12 +87,19 @@ select,input,button{width:100%;box-sizing:border-box;padding:7px}
   document.getElementById("refreshOutputs").addEventListener("click", () => send("sendToPlugin", { type: "refreshOutputs" }));
 
   window.connectElgatoStreamDeckSocket = (port, uuid, registerEvent, info, actionInfo) => {
-    action = actionInfo?.action || "com.soundboard.plugin.play";
-    context = actionInfo?.context || "";
+    let parsed = {};
     try {
-      const parsed = JSON.parse(actionInfo || "{}");
-      current = { ...current, ...(parsed.payload?.settings || {}) };
-    } catch {}
+      parsed = typeof actionInfo === "string" ? JSON.parse(actionInfo) : (actionInfo || {});
+    } catch (error) {
+      console.error("Soundboard: actionInfo konnte nicht gelesen werden", error);
+    }
+    action = parsed.action || "com.soundboard.plugin.play";
+    context = parsed.context || "";
+    current = { ...current, ...(parsed.payload?.settings || {}) };
+    if (!context) {
+      console.error("Soundboard: OpenDeck hat keinen gültigen Action-Kontext übergeben.");
+      return;
+    }
     ws = new WebSocket(`ws://127.0.0.1:${port}`);
     ws.onopen = () => {
       ws.send(JSON.stringify({ event: registerEvent, uuid }));
