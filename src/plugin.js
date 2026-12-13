@@ -46,12 +46,36 @@ class SoundboardAction extends SingletonAction {
     if (ev.payload?.type === "openFolder") {
       try {
         await ensureSoundsDir();
-        const child = spawn("xdg-open", [SOUNDS_DIR], { stdio: "ignore", detached: true });
-        child.on("error", (error) => streamDeck.logger.error(`Cannot open sound folder: ${error}`));
-        child.unref();
+        // Wait for the opener to report success. A spawn "error" event alone
+        // does not catch commands such as xdg-open exiting with a non-zero code.
+        const openWith = (command, args) => new Promise((resolve) => {
+          let settled = false;
+          const finish = (ok) => {
+            if (settled) return;
+            settled = true;
+            resolve(ok);
+          };
+          let child;
+          try {
+            child = spawn(command, args, { stdio: "ignore" });
+          } catch {
+            finish(false);
+            return;
+          }
+          child.once("error", () => finish(false));
+          child.once("close", (code) => finish(code === 0));
+        });
+
+        const opened =
+          await openWith("xdg-open", [SOUNDS_DIR]) ||
+          await openWith("gio", ["open", SOUNDS_DIR]);
+        if (!opened) {
+          throw new Error("Neither xdg-open nor gio could open the sound folder");
+        }
+        streamDeck.logger.info(`Opened sound folder: ${SOUNDS_DIR}`);
       } catch (error) {
-        streamDeck.logger.error(`Cannot open sound folder: ${error}`);
-        await ev.action.showAlert().catch(() => {});
+        streamDeck.logger.error(`Cannot open sound folder ${SOUNDS_DIR}: ${error}`);
+        await ev.action?.showAlert?.().catch(() => {});
       }
     }
   }
