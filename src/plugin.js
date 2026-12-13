@@ -205,10 +205,28 @@ async function sendOutputs(context) {
 function launchPlayer(command, args, env) {
   return new Promise((resolve) => {
     let child;
-    try { child = spawn(command, args, { stdio: "ignore", detached: true, env }); }
-    catch { resolve(false); return; }
-    child.once("error", () => resolve(false));
-    child.once("spawn", () => { child.unref(); resolve(true); });
+    let stderr = "";
+    try { child = spawn(command, args, { stdio: ["ignore", "ignore", "pipe"], env }); }
+    catch (error) {
+      streamDeck.logger.error("Could not start audio process: " + error);
+      resolve(false);
+      return;
+    }
+    child.stderr.setEncoding("utf8");
+    child.stderr.on("data", (chunk) => { stderr += chunk; });
+    child.once("error", (error) => {
+      streamDeck.logger.error("Audio process spawn error: " + error);
+      resolve(false);
+    });
+    child.once("close", (code, signal) => {
+      if (code === 0) {
+        streamDeck.logger.info("Audio playback process finished successfully.");
+        resolve(true);
+      } else {
+        streamDeck.logger.error("Audio playback process failed (code=" + code + ", signal=" + signal + "): " + (stderr.trim() || "<no stderr output>"));
+        resolve(false);
+      }
+    });
   });
 }
 class SoundboardAction extends SingletonAction {
@@ -216,7 +234,7 @@ class SoundboardAction extends SingletonAction {
   async onKeyDown(ev) {
     const hostSettings = ev.payload?.settings;
     const settings = hostSettings && Object.keys(hostSettings).length ? hostSettings : await storedSettings(ev.context);
-    streamDeck.logger.info("Soundboard keyDown context=" + ev.context + " file=" + String(settings.file || "<none>"));
+    streamDeck.logger.info("Soundboard keyDown context=" + ev.context + " file=" + String(settings.file || "<none>") + " output=" + String(settings.output || "<default>") + " volume=" + String(settings.volume ?? 100));
     const file = safeMp3(settings.file);
     if (!file) {
       streamDeck.logger.warn("No valid MP3 configured for action context " + ev.context);
@@ -239,6 +257,7 @@ class SoundboardAction extends SingletonAction {
       ].join("\n");
       const commandArgs = ["-c", script, "soundboard", fullPath];
       if (output) commandArgs.push(output);
+      streamDeck.logger.info("Starting playback: " + (process.env.FLATPAK_ID ? "host " : "") + "bash; file=" + fullPath + "; sink=" + (output || "<default>"));
       const played = process.env.FLATPAK_ID
         ? await launchPlayer("flatpak-spawn", ["--host", "bash", ...commandArgs], process.env)
         : await launchPlayer("bash", commandArgs, process.env);
