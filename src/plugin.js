@@ -228,22 +228,20 @@ class SoundboardAction extends SingletonAction {
     try {
       await access(fullPath);
       const volume = Math.max(0, Math.min(100, Number(settings.volume ?? 100)));
-      const env = { ...process.env };
-      if (typeof settings.output === "string" && settings.output) env.PULSE_SINK = settings.output;
-      else delete env.PULSE_SINK;
-      const args = ["-nodisp", "-autoexit", "-loglevel", "error", "-volume", String(volume), fullPath];
-      // In Flatpak, play on the host so ffplay reaches the same PipeWire server
-      // as pactl and the virtual Soundboard sinks. Forward the selected sink explicitly.
-      let played = false;
-      if (process.env.FLATPAK_ID) {
-        const hostArgs = ["--host"];
-        if (env.PULSE_SINK) hostArgs.push("--env=PULSE_SINK=" + env.PULSE_SINK);
-        hostArgs.push("ffplay", ...args);
-        played = await launchPlayer("flatpak-spawn", hostArgs, env) ||
-          await launchPlayer("ffplay", args, env);
-      } else {
-        played = await launchPlayer("ffplay", args, env);
-      }
+      const output = typeof settings.output === "string" ? settings.output : "";
+      // Decode MP3 to WAV on stdout, then send it directly to the selected
+      // PipeWire/PulseAudio sink. paplay reliably targets virtual sinks;
+      // ffplay's PULSE_SINK routing was inconsistent on the host.
+      const script = [
+        "set -o pipefail",
+        'ffmpeg -nostdin -hide_banner -loglevel error -i "$1" -af "volume=' + (volume / 100).toFixed(2) + '" -f wav pipe:1 |',
+        output ? 'paplay --device="$2" -' : 'paplay -'
+      ].join(" ");
+      const commandArgs = ["-c", script, "soundboard", fullPath];
+      if (output) commandArgs.push(output);
+      const played = process.env.FLATPAK_ID
+        ? await launchPlayer("flatpak-spawn", ["--host", "sh", ...commandArgs], process.env)
+        : await launchPlayer("sh", commandArgs, process.env);
       if (!played) await ev.action.showAlert();
     } catch (error) {
       streamDeck.logger.error("Soundboard playback failed for " + file + ": " + error);
