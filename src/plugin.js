@@ -43,6 +43,17 @@ class SoundboardAction extends SingletonAction {
     if (ev.payload?.type === "refreshFiles") {
       await streamDeck.ui.sendToPropertyInspector(ev.context, { type: "fileList", files: await listMp3s(), folder: SOUNDS_DIR });
     }
+    if (ev.payload?.type === "openFolder") {
+      try {
+        await ensureSoundsDir();
+        const child = spawn("xdg-open", [SOUNDS_DIR], { stdio: "ignore", detached: true });
+        child.on("error", (error) => streamDeck.logger.error(`Cannot open sound folder: ${error}`));
+        child.unref();
+      } catch (error) {
+        streamDeck.logger.error(`Cannot open sound folder: ${error}`);
+        await ev.action.showAlert().catch(() => {});
+      }
+    }
   }
 }
 
