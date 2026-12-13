@@ -38,6 +38,7 @@ async function loadSettingsStore() {
 }
 async function persistSettings(context, settings) {
   if (typeof context !== "string" || !context || !settings || typeof settings !== "object") return;
+  await loadSettingsStore();
   settingsStore[context] = {
     file: typeof settings.file === "string" ? settings.file : "",
     volume: Number.isFinite(Number(settings.volume)) ? Math.max(0, Math.min(100, Number(settings.volume))) : 100,
