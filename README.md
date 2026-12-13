@@ -13,21 +13,47 @@ MP3-Soundboard-Plugin für OpenDeck unter Linux (insbesondere Bazzite) und kompa
 - OpenDeck mit Stream-Deck-Plugin-Unterstützung
 - Node.js 20 oder neuer
 - `ffplay` (aus FFmpeg) im `PATH`
+- Git
 
 Unter Bazzite muss `ffplay` für den OpenDeck-Prozess erreichbar sein. Bei Flatpak müssen Dateisystemberechtigungen für den Soundordner stimmen. Das Plugin installiert keine Systempakete.
 
-## Build
+## Installation über das Terminal (empfohlen)
+
+Die Installation kann vollständig über die Konsole erfolgen. Öffne ein Terminal und führe diese Befehle nacheinander aus:
+
+```bash
+git clone https://github.com/HerrV3g1/Soundboard.git
+cd Soundboard
+bash install.sh
+```
+
+Das Installationsskript prüft die benötigten Programme und die Node.js-Version, erkennt eine Flatpak- oder native OpenDeck-Installation, lädt das Repository in ein temporäres Verzeichnis, installiert die Abhängigkeiten und erstellt das Plugin. Anschließend wird das Plugin automatisch in den erkannten Plugin-Ordner kopiert.
+
+Starte OpenDeck nach erfolgreicher Installation neu. Deine MP3-Dateien kommen in den vom Skript ausgegebenen MP3-Ordner.
+
+**Voraussetzungen vor dem Start:** Git, Node.js (Version 20 oder neuer), npm und `ffplay` müssen bereits installiert und über den `PATH` erreichbar sein. Das Skript installiert diese Systemprogramme nicht.
+
+Falls OpenDeck einen abweichenden Plugin-Ordner verwendet, kann dieser explizit angegeben werden:
+
+```bash
+OPENDECK_PLUGIN_DIR="/pfad/zum/opendeck/plugins" bash install.sh
+```
+
+## Manuelle Installation
+
+Alternativ kannst du das Plugin selbst bauen:
+
 ```bash
 npm install
 npm run build
 ```
-Das erzeugt `com.soundboard.plugin.sdPlugin/bin/plugin.js`.
 
-## Installation
-`com.soundboard.plugin.sdPlugin` ist das Plugin-Paket. Installiere es über den Plugin-Installationsweg deiner OpenDeck-Version. Bei manueller Installation verwende den von OpenDeck für lokale Plugins vorgesehenen Ordner; dieser kann je nach RPM-/Flatpak-Installation variieren. Danach OpenDeck neu starten.
+Das erzeugt `com.soundboard.plugin.sdPlugin/bin/plugin.js`. Kopiere anschließend den vollständigen Ordner `com.soundboard.plugin.sdPlugin` in den von deiner OpenDeck-Version verwendeten Plugin-Ordner und starte OpenDeck neu.
 
 ## MP3-Ordner
 Standardmäßig: `${XDG_DATA_HOME:-~/.local/share}/opendeck/soundboard/sounds/`
+
+Bei einer Flatpak-Installation verwendet das Installationsskript den OpenDeck-Datenordner unter `~/.var/app/me.amankhanna.opendeck/data/opendeck/soundboard/sounds`.
 
 Lege MP3-Dateien dort ab. Im Property Inspector der jeweiligen Taste auf **MP3-Liste aktualisieren** klicken und die gewünschte Datei auswählen. Der Ordner liegt außerhalb des Plugin-Pakets und bleibt bei Updates erhalten.
 
