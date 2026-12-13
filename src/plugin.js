@@ -235,13 +235,13 @@ class SoundboardAction extends SingletonAction {
       const script = [
         "set -o pipefail",
         'ffmpeg -nostdin -hide_banner -loglevel error -i "$1" -af "volume=' + (volume / 100).toFixed(2) + '" -f wav pipe:1 |',
-        output ? 'paplay --device="$2" -' : 'paplay -'
+        output ? 'paplay --device="$2"' : 'paplay'
       ].join(" ");
       const commandArgs = ["-c", script, "soundboard", fullPath];
       if (output) commandArgs.push(output);
       const played = process.env.FLATPAK_ID
-        ? await launchPlayer("flatpak-spawn", ["--host", "sh", ...commandArgs], process.env)
-        : await launchPlayer("sh", commandArgs, process.env);
+        ? await launchPlayer("flatpak-spawn", ["--host", "bash", ...commandArgs], process.env)
+        : await launchPlayer("bash", commandArgs, process.env);
       if (!played) await ev.action.showAlert();
     } catch (error) {
       streamDeck.logger.error("Soundboard playback failed for " + file + ": " + error);
