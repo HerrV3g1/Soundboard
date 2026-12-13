@@ -27,7 +27,7 @@ cd Soundboard
 bash install.sh
 ```
 
-Das Installationsskript prüft die benötigten Programme und die Node.js-Version, erkennt eine Flatpak- oder native OpenDeck-Installation, lädt das Repository in ein temporäres Verzeichnis, installiert die Abhängigkeiten und erstellt das Plugin. Anschließend wird das Plugin automatisch in den erkannten Plugin-Ordner kopiert.
+Das Installationsskript prüft die benötigten Programme und die Node.js-Version, erkennt eine Flatpak- oder native OpenDeck-Installation, lädt das Repository in ein temporäres Verzeichnis, installiert die Abhängigkeiten und erstellt das Plugin. Anschließend wird das Plugin automatisch in den Plugin-Ordner im OpenDeck-Konfigurationsverzeichnis kopiert (nativ: `~/.config/opendeck/plugins`, Flatpak: `~/.var/app/me.amankhanna.opendeck/config/opendeck/plugins`).
 
 Starte OpenDeck nach erfolgreicher Installation neu. Deine MP3-Dateien kommen in den vom Skript ausgegebenen MP3-Ordner.
 
