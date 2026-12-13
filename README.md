@@ -64,7 +64,7 @@ Die Auswahl wird pro Taste gespeichert. Systemstandard verwendet den aktuell in 
     npm install
     npm run build
 
-Das erzeugt com.soundboard.plugin.sdPlugin/bin/plugin.js. Kopiere anschließend den vollständigen Plugin-Ordner in den von OpenDeck verwendeten Plugin-Ordner und starte OpenDeck neu.
+Das erzeugt com.soundboard.plugin.sdPlugin/bin/plugin.cjs. Das Bundle wird als CommonJS ausgegeben, damit Node.js-Built-ins wie events auch aus gebündelten Abhängigkeiten zuverlässig geladen werden. Kopiere anschließend den vollständigen Plugin-Ordner in den von OpenDeck verwendeten Plugin-Ordner und starte OpenDeck neu.
 
 ## Lizenz
 MIT – siehe LICENSE.
