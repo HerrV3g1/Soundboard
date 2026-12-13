@@ -4,7 +4,7 @@ MP3-Soundboard-Plugin für OpenDeck unter Linux (insbesondere Bazzite) und kompa
 
 ## Funktionen
 - Pro Taste eine MP3-Datei per Dropdown auswählen
-- Individuelle Lautstärke pro Taste (0–100 %)\n- Ausgabekanal pro Taste auswählbar (PipeWire/PulseAudio)
+- Individuelle Lautstärke pro Taste (0–100 %)\n- Ausgabekanal pro Taste auswählbar (PipeWire/PulseAudio), einschließlich virtueller Mikrofone für Discord, Fluxer oder beide gleichzeitig
 - Mehrere Clips parallel abspielen
 - Automatische Erstellung des MP3-Ordners
 - Neue MP3s über „MP3-Liste aktualisieren“ erkennen
@@ -98,7 +98,7 @@ Bei einer Flatpak-Installation muss OpenDeck die Berechtigung `xdg-music:rw` bes
 
 ## Wiedergabe
 
-Im Property Inspector kann unter **Audio-Ausgabekanal** ein erkannter PipeWire-/PulseAudio-Ausgang gewählt werden. Die Auswahl wird pro Taste gespeichert. „Systemstandard“ verwendet den aktuell in Linux eingestellten Standardausgang. Die Liste lässt sich über **Ausgabekanäle aktualisieren** neu einlesen. Beim Tastendruck startet `ffplay` mit dem gewählten Ausgang und der für diese Taste gespeicherten Lautstärke. Ein eigener Prozess pro Tastendruck erlaubt parallele Wiedergabe. Ein erneuter Tastendruck startet einen weiteren Clip; Stoppen bereits laufender Clips ist derzeit nicht implementiert.
+Im Property Inspector kann unter **Audio-Ausgabekanal** ein erkannter PipeWire-/PulseAudio-Ausgang gewählt werden. Das Plugin erstellt zusätzlich drei virtuelle Ausgänge: **Discord (virtuelles Mikrofon)**, **Fluxer (virtuelles Mikrofon)** und **Discord + Fluxer (beide Mikrofone)**. Die ersten beiden erscheinen als Monitor-Quellen, die in den jeweiligen Sprachchat-Programmen als Mikrofon ausgewählt werden müssen. In Discord wählst du unter Sprache & Video als Eingabegerät die Quelle „Monitor of Soundboard Discord“; in Fluxer entsprechend „Monitor of Soundboard Fluxer“. Die genaue Anzeige kann je nach Desktop-Oberfläche leicht abweichen. Für die gleichzeitige Übertragung wählst du auf der Taste „Discord + Fluxer“ und stellst in beiden Programmen die jeweilige Monitor-Quelle als Mikrofon ein. Die Auswahl wird pro Taste gespeichert. „Systemstandard“ verwendet den aktuell in Linux eingestellten Standardausgang. Die Liste lässt sich über **Ausgabekanäle aktualisieren** neu einlesen. Beim Tastendruck startet `ffplay` mit dem gewählten Ausgang und der für diese Taste gespeicherten Lautstärke. Ein eigener Prozess pro Tastendruck erlaubt parallele Wiedergabe. Ein erneuter Tastendruck startet einen weiteren Clip; Stoppen bereits laufender Clips ist derzeit nicht implementiert.
 
 ## Teststatus
 
