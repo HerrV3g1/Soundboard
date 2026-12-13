@@ -85,13 +85,22 @@ function runCapture(command, args) {
     child.once("close", (code) => resolve(code === 0 ? output : null));
   });
 }
+function pactlCommandCandidates(args) {
+  const host = ["flatpak-spawn", ["--host", "pactl", ...args]];
+  const sandbox = ["pactl", args];
+  // Inside Flatpak, always address the host PipeWire/PulseAudio server first.
+  // A sandbox-local pactl may succeed while talking to a different server.
+  return process.env.FLATPAK_ID ? [host, sandbox] : [sandbox, host];
+}
 async function runPactl(args) {
-  let result = await runCapture("pactl", args);
-  if (result === null) result = await runCapture("flatpak-spawn", ["--host", "pactl", ...args]);
-  return result;
+  for (const [command, commandArgs] of pactlCommandCandidates(args)) {
+    const result = await runCapture(command, commandArgs);
+    if (result !== null) return result;
+  }
+  return null;
 }
 async function runPactlCommand(args) {
-  for (const [command, commandArgs] of [["pactl", args], ["flatpak-spawn", ["--host", "pactl", ...args]]]) {
+  for (const [command, commandArgs] of pactlCommandCandidates(args)) {
     const ok = await new Promise((resolve) => {
       let child;
       try { child = spawn(command, commandArgs, { stdio: "ignore" }); }
