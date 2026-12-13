@@ -78,7 +78,7 @@ async function ensureVirtualInputs() {
     }
   }
   if (!sinks.includes("soundboard_both")) {
-    const loaded = await runPactlCommand(["load-module", "module-combine-sink", "sink_name=soundboard_both", "slaves=soundboard_discord,soundboard_fluxer", "sink_properties=device.description=Soundboard Discord + Fluxer"]);
+    const loaded = await runPactlCommand(["load-module", "module-combine-sink", "sink_name=soundboard_both", "slaves=soundboard_discord,soundboard_fluxer", "sink_properties=device.description=Soundboard\\ Discord\\ +\\ Fluxer"]);
     if (!loaded) streamDeck.logger.warn("Could not create combined Discord + Fluxer audio sink.");
   }
 }
