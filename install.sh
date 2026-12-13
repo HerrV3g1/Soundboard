@@ -8,7 +8,7 @@ APP_ID="me.amankhanna.opendeck"
 say() { printf '\\n[Soundboard] %s\\n' "$*"; }
 die() { printf '\\n[Fehler] %s\\n' "$*" >&2; exit 1; }
 
-for cmd in git node npm ffplay; do
+for cmd in git node npm ffmpeg paplay; do
   command -v "$cmd" >/dev/null 2>&1 || die "'$cmd' wurde nicht gefunden. Bitte installiere/aktiviere es zuerst."
 done
 NODE_MAJOR="$(node -p 'Number(process.versions.node.split(".")[0])')"
@@ -59,4 +59,4 @@ printf 'OpenDeck vollständig beenden und neu starten.\\n'
 if command -v flatpak >/dev/null 2>&1 && flatpak info "$APP_ID" >/dev/null 2>&1; then
   printf 'Flatpak: Dokumente (Lesen), Musik (Lesen), PulseAudio und flatpak-spawn freigegeben.\\n'
 fi
-printf 'ffplay wird zuerst in der Sandbox und danach bei Bedarf auf dem Host gestartet.\\n'
+printf 'Die MP3-Wiedergabe nutzt ffmpeg und paplay auf dem Host.\\n'
