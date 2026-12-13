@@ -4,29 +4,17 @@
   "Name": "Soundboard",
   "Description": "Play individual MP3 clips with per-key volume control.",
   "Author": "Soundboard contributors",
-  "Version": "1.0.0.2",
+  "Version": "1.0.0.3",
   "SDKVersion": 2,
-  "Software": {
-    "MinimumVersion": "6.4"
-  },
+  "Software": { "MinimumVersion": "6.4" },
   "OS": [
-    {
-      "Platform": "windows",
-      "MinimumVersion": "10"
-    },
-    {
-      "Platform": "mac",
-      "MinimumVersion": "10.15"
-    },
-    {
-      "Platform": "linux"
-    }
+    { "Platform": "windows", "MinimumVersion": "10" },
+    { "Platform": "mac", "MinimumVersion": "10.15" },
+    { "Platform": "linux" }
   ],
   "CodePath": "bin/plugin.js",
   "CodePathLin": "bin/plugin.js",
-  "Nodejs": {
-    "Version": "20"
-  },
+  "Nodejs": { "Version": "20" },
   "Icon": "imgs/plugin.svg",
   "Category": "Audio",
   "CategoryIcon": "imgs/plugin.svg",
@@ -37,15 +25,8 @@
       "Tooltip": "Play the configured MP3 sound",
       "Icon": "imgs/action.svg",
       "PropertyInspectorPath": "ui/inspector.html",
-      "Controllers": [
-        "Keypad"
-      ],
-      "States": [
-        {
-          "Image": "imgs/action.svg",
-          "Title": "Sound"
-        }
-      ]
+      "Controllers": ["Keypad"],
+      "States": [{ "Image": "imgs/action.svg", "Title": "Sound" }]
     }
   ]
 }
