@@ -1,0 +1,11 @@
+{
+  "name": "opendeck-soundboard",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "esbuild src/plugin.js --bundle --platform=node --format=esm --external:node:* --outfile=com.soundboard.plugin.sdPlugin/bin/plugin.js"
+  },
+  "dependencies": { "@elgato/streamdeck": "^2.0.0" },
+  "devDependencies": { "esbuild": "^0.24.0" }
+}
