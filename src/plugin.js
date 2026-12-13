@@ -47,23 +47,50 @@ function runCapture(command, args) {
     child.once("close", (code) => resolve(code === 0 ? output : null));
   });
 }
-async function listAudioOutputs() {
-  // PipeWire on Bazzite normally exposes PulseAudio-compatible sinks via pactl.
-  let output = await runCapture("pactl", ["-f", "json", "list", "sinks"]);
-  // OpenDeck Flatpak may not contain pactl; query the host when permitted.
-  if (!output) {
-    output = await runCapture("flatpak-spawn", ["--host", "pactl", "-f", "json", "list", "sinks"]);
+async function runPactl(args) {
+  let result = await runCapture("pactl", args);
+  if (result === null) result = await runCapture("flatpak-spawn", ["--host", "pactl", ...args]);
+  return result;
+}
+async function runPactlCommand(args) {
+  for (const [command, commandArgs] of [["pactl", args], ["flatpak-spawn", ["--host", "pactl", ...args]]]) {
+    const ok = await new Promise((resolve) => {
+      let child;
+      try { child = spawn(command, commandArgs, { stdio: "ignore" }); }
+      catch { resolve(false); return; }
+      child.once("error", () => resolve(false));
+      child.once("close", (code) => resolve(code === 0));
+    });
+    if (ok) return true;
   }
+  return false;
+}
+async function ensureVirtualInputs() {
+  const current = await runPactl(["-f", "json", "list", "sinks"]);
+  if (!current) { streamDeck.logger.warn("Cannot inspect PipeWire/PulseAudio sinks; virtual voice-chat inputs were not created."); return; }
+  let sinks;
+  try { sinks = JSON.parse(current).map((sink) => sink.name); } catch { return; }
+  const virtualSinks = [["soundboard_discord", "Soundboard Discord"], ["soundboard_fluxer", "Soundboard Fluxer"]];
+  for (const [name, description] of virtualSinks) {
+    if (!sinks.includes(name)) {
+      const loaded = await runPactlCommand(["load-module", "module-null-sink", "sink_name=" + name, "sink_properties=device.description=" + description.replace(/ /g, "\\ ")]);
+      if (!loaded) streamDeck.logger.warn("Could not create virtual audio sink: " + name);
+    }
+  }
+  if (!sinks.includes("soundboard_both")) {
+    const loaded = await runPactlCommand(["load-module", "module-combine-sink", "sink_name=soundboard_both", "slaves=soundboard_discord,soundboard_fluxer", "sink_properties=device.description=Soundboard Discord + Fluxer"]);
+    if (!loaded) streamDeck.logger.warn("Could not create combined Discord + Fluxer audio sink.");
+  }
+}
+async function listAudioOutputs() {
+  await ensureVirtualInputs();
+  const output = await runPactl(["-f", "json", "list", "sinks"]);
   if (!output) return [];
   try {
-    return JSON.parse(output).map((sink) => ({
-      name: sink.name,
-      description: sink.description || sink.name
-    })).filter((sink) => typeof sink.name === "string" && sink.name.length > 0);
-  } catch (error) {
-    streamDeck.logger.warn(`Could not parse audio output list: ${error}`);
-    return [];
-  }
+    const friendlyNames = { soundboard_discord: "Discord (virtuelles Mikrofon)", soundboard_fluxer: "Fluxer (virtuelles Mikrofon)", soundboard_both: "Discord + Fluxer (beide Mikrofone)" };
+    return JSON.parse(output).map((sink) => ({ name: sink.name, description: friendlyNames[sink.name] || sink.description || sink.name }))
+      .filter((sink) => typeof sink.name === "string" && sink.name.length > 0);
+  } catch (error) { streamDeck.logger.warn("Could not parse audio output list: " + error); return []; }
 }
 async function sendFiles(context) {
   await streamDeck.ui.sendToPropertyInspector(context, {
