@@ -4,7 +4,6 @@ import { mkdir, readdir, access } from "node:fs/promises";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import os from "node:os";
-
 function resolveMusicDir() {
   // Respect the user's localized XDG music directory (e.g. ~/Musik on German systems).
   try {
@@ -12,8 +11,7 @@ function resolveMusicDir() {
     const match = config.match(/^XDG_MUSIC_DIR="(.*)"$/m);
     if (match?.[1]) {
       const configured = match[1]
-        .replace(/\\$HOME/g, os.homedir())
-        .replace(/\\\\(["\\\\])/g, "$1");
+        .replace(/\$HOME/g, os.homedir());
       return path.resolve(configured);
     }
   } catch {
@@ -34,10 +32,9 @@ async function listMp3s() {
     .sort((a, b) => a.localeCompare(b, undefined, { sensitivity: "base" }));
 }
 function safeMp3(name) {
-  if (typeof name !== "string" || !/^[^/\\\\]+\\.mp3$/i.test(name) || name === "." || name === "..") return null;
+  if (typeof name !== "string" || !/^[^/\\]+\.mp3$/i.test(name) || name === "." || name === "..") return null;
   return name;
 }
-
 class SoundboardAction extends SingletonAction {
   async onKeyDown(ev) {
     const settings = ev.payload.settings || {};
@@ -79,7 +76,6 @@ class SoundboardAction extends SingletonAction {
           child.once("error", () => finish(false));
           child.once("close", (code) => finish(code === 0));
         });
-
         const opened =
           await openWith("xdg-open", [SOUNDS_DIR]) ||
           await openWith("gio", ["open", SOUNDS_DIR]);
@@ -94,7 +90,6 @@ class SoundboardAction extends SingletonAction {
     }
   }
 }
-
 streamDeck.actions.registerAction(new SoundboardAction());
 streamDeck.connect();
 ensureSoundsDir().catch((error) => streamDeck.logger.error(`Cannot create sound folder: ${error}`));
