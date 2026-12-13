@@ -1,10 +1,27 @@
 import streamDeck, { SingletonAction } from "@elgato/streamdeck";
 import { spawn } from "node:child_process";
 import { mkdir, readdir, access } from "node:fs/promises";
+import { readFileSync } from "node:fs";
 import path from "node:path";
 import os from "node:os";
 
-const SOUNDS_DIR = path.join(os.homedir(), "Musik");
+function resolveMusicDir() {
+  // Respect the user's localized XDG music directory (e.g. ~/Musik on German systems).
+  try {
+    const config = readFileSync(path.join(os.homedir(), ".config", "user-dirs.dirs"), "utf8");
+    const match = config.match(/^XDG_MUSIC_DIR="(.*)"$/m);
+    if (match?.[1]) {
+      const configured = match[1]
+        .replace(/\\$HOME/g, os.homedir())
+        .replace(/\\\\(["\\\\])/g, "$1");
+      return path.resolve(configured);
+    }
+  } catch {
+    // Fall back to the conventional German music directory.
+  }
+  return path.join(os.homedir(), "Musik");
+}
+const SOUNDS_DIR = resolveMusicDir();
  
 async function ensureSoundsDir() {
   await mkdir(SOUNDS_DIR, { recursive: true });
@@ -12,7 +29,7 @@ async function ensureSoundsDir() {
 async function listMp3s() {
   await ensureSoundsDir();
   return (await readdir(SOUNDS_DIR, { withFileTypes: true }))
-    .filter((entry) => entry.isFile() && /\\.mp3$/i.test(entry.name))
+    .filter((entry) => entry.isFile() && /\.mp3$/i.test(entry.name))
     .map((entry) => entry.name)
     .sort((a, b) => a.localeCompare(b, undefined, { sensitivity: "base" }));
 }
