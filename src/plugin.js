@@ -194,15 +194,19 @@ class SoundboardAction extends SingletonAction {
   async onSendToPlugin(ev) {
     if (ev.payload?.type === "persistSettings") {
       try {
-        await persistSettings(ev.context, ev.payload.settings || {});
-        streamDeck.logger.info("Persisted settings for " + ev.context + ": " + String(ev.payload.settings?.file || "<none>"));
+        // OpenDeck's SDK event wrapper may omit ev.context; the PI therefore
+        // includes the original action context in its custom payload.
+        const actionContext = ev.payload.actionContext || ev.context;
+        await persistSettings(actionContext, ev.payload.settings || {});
+        streamDeck.logger.info("Persisted settings for " + String(actionContext) + ": " + String(ev.payload.settings?.file || "<none>"));
       } catch (error) {
         streamDeck.logger.error("Could not persist settings: " + error);
         await ev.action?.showAlert?.().catch(() => {});
       }
     }
     if (ev.payload?.type === "loadPersistedSettings") {
-      const settings = await storedSettings(ev.context);
+      const actionContext = ev.payload.actionContext || ev.context;
+      const settings = await storedSettings(actionContext);
       await streamDeck.ui.sendToPropertyInspector({ type: "persistedSettings", settings });
     }
     if (ev.payload?.type === "refreshFiles") await sendFiles(ev.context);
