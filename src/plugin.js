@@ -199,7 +199,7 @@ async function listAudioOutputs() {
   const friendlyNames = {
     soundboard_discord: "Discord (virtuelles Mikrofon)",
     soundboard_fluxer: "Fluxer (virtuelles Mikrofon)",
-    soundboard_both: "Discord + Fluxer (beide Mikrofone)"
+    soundboard_both: "Discord + Fluxer + GoXLR-Kopfhörer"
   };
   const unique = new Map();
   for (const line of output.split(/\r?\n/).filter(Boolean)) {
