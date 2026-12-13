@@ -1,46 +1,61 @@
 import streamDeck, { SingletonAction } from "@elgato/streamdeck";
 import { spawn } from "node:child_process";
-import { mkdir, readdir, access } from "node:fs/promises";
+import { mkdir, readdir, access, stat } from "node:fs/promises";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import os from "node:os";
 
-function resolveMusicDir() {
+function readUserDir(key, fallback) {
   try {
     const config = readFileSync(path.join(os.homedir(), ".config", "user-dirs.dirs"), "utf8");
-    const match = config.match(/^XDG_MUSIC_DIR="(.*)"$/m);
-    if (match?.[1]) return path.resolve(match[1].replace(/\$HOME/g, os.homedir()));
-  } catch {
-    // Fall back to the conventional German music directory.
-  }
-  return path.join(os.homedir(), "Musik");
+    const match = config.match(new RegExp("^" + key + '="(.*)"$', "m"));
+    if (match?.[1]) return path.resolve(match[1].replace(/\\$HOME/g, os.homedir()));
+  } catch {}
+  return path.join(os.homedir(), fallback);
 }
-const SOUNDS_DIR = resolveMusicDir();
-
-async function ensureSoundsDir() {
-  await mkdir(SOUNDS_DIR, { recursive: true });
+async function resolveSoundsDir() {
+  const documents = readUserDir("XDG_DOCUMENTS_DIR", "Dokumente");
+  const candidates = [
+    path.join(documents, "Soudboard"),
+    path.join(documents, "Soundboard"),
+    path.join(os.homedir(), "Documents", "Soudboard"),
+    path.join(os.homedir(), "Documents", "Soundboard"),
+    readUserDir("XDG_MUSIC_DIR", "Musik")
+  ];
+  for (const candidate of candidates) {
+    try { if ((await stat(candidate)).isDirectory()) return candidate; } catch {}
+  }
+  return candidates[0];
+}
+const SOUNDS_DIR = await resolveSoundsDir();
+async function ensureSoundsDir() { await mkdir(SOUNDS_DIR, { recursive: true }); }
+async function collectMp3s(directory = SOUNDS_DIR, relative = "") {
+  const entries = await readdir(directory, { withFileTypes: true });
+  const files = [];
+  for (const entry of entries) {
+    if (entry.name.startsWith(".")) continue;
+    const rel = relative ? path.posix.join(relative, entry.name) : entry.name;
+    if (entry.isDirectory()) files.push(...await collectMp3s(path.join(directory, entry.name), rel));
+    else if (entry.isFile() && /\.mp3$/i.test(entry.name)) files.push(rel);
+  }
+  return files;
 }
 async function listMp3s() {
   await ensureSoundsDir();
-  return (await readdir(SOUNDS_DIR, { withFileTypes: true }))
-    .filter((entry) => entry.isFile() && /\.mp3$/i.test(entry.name))
-    .map((entry) => entry.name)
-    .sort((a, b) => a.localeCompare(b, undefined, { sensitivity: "base" }));
+  return (await collectMp3s()).sort((a, b) => a.localeCompare(b, undefined, { sensitivity: "base" }));
 }
 function safeMp3(name) {
-  if (typeof name !== "string" || !/^[^/\\]+\.mp3$/i.test(name) || name === "." || name === "..") return null;
+  if (typeof name !== "string" || !/^[^\\]+(?:\/[^\\]+)*\.mp3$/i.test(name)) return null;
+  const parts = name.split("/");
+  if (parts.some((part) => !part || part === "." || part === "..")) return null;
   return name;
 }
 function runCapture(command, args) {
   return new Promise((resolve) => {
     let output = "";
     let child;
-    try {
-      child = spawn(command, args, { stdio: ["ignore", "pipe", "ignore"] });
-    } catch {
-      resolve(null);
-      return;
-    }
+    try { child = spawn(command, args, { stdio: ["ignore", "pipe", "ignore"] }); }
+    catch { resolve(null); return; }
     child.stdout.setEncoding("utf8");
     child.stdout.on("data", (chunk) => { output += chunk; });
     child.once("error", () => resolve(null));
@@ -65,69 +80,75 @@ async function runPactlCommand(args) {
   }
   return false;
 }
+async function listSinkNames() {
+  const output = await runPactl(["list", "short", "sinks"]);
+  if (!output) return null;
+  return output.split(/\r?\n/).filter(Boolean).map((line) => line.trim().split(/\s+/)[1]).filter(Boolean);
+}
 async function ensureVirtualInputs() {
-  const current = await runPactl(["-f", "json", "list", "sinks"]);
-  if (!current) { streamDeck.logger.warn("Cannot inspect PipeWire/PulseAudio sinks; virtual voice-chat inputs were not created."); return; }
-  let sinks;
-  try { sinks = JSON.parse(current).map((sink) => sink.name); } catch { return; }
-  const virtualSinks = [["soundboard_discord", "Soundboard Discord"], ["soundboard_fluxer", "Soundboard Fluxer"]];
-  for (const [name, description] of virtualSinks) {
+  let sinks = await listSinkNames();
+  if (!sinks) {
+    streamDeck.logger.warn("Cannot inspect PipeWire/PulseAudio sinks; virtual voice-chat inputs were not created.");
+    return;
+  }
+  for (const [name, description] of [["soundboard_discord", "Soundboard Discord"], ["soundboard_fluxer", "Soundboard Fluxer"]]) {
     if (!sinks.includes(name)) {
       const loaded = await runPactlCommand(["load-module", "module-null-sink", "sink_name=" + name, "sink_properties=device.description=" + description.replace(/ /g, "\\ ")]);
       if (!loaded) streamDeck.logger.warn("Could not create virtual audio sink: " + name);
     }
   }
-  if (!sinks.includes("soundboard_both")) {
+  sinks = await listSinkNames() || sinks;
+  if (sinks.includes("soundboard_discord") && sinks.includes("soundboard_fluxer") && !sinks.includes("soundboard_both")) {
     const loaded = await runPactlCommand(["load-module", "module-combine-sink", "sink_name=soundboard_both", "slaves=soundboard_discord,soundboard_fluxer", "sink_properties=device.description=Soundboard\\ Discord\\ +\\ Fluxer"]);
     if (!loaded) streamDeck.logger.warn("Could not create combined Discord + Fluxer audio sink.");
   }
 }
 async function listAudioOutputs() {
   await ensureVirtualInputs();
-  const output = await runPactl(["-f", "json", "list", "sinks"]);
+  const output = await runPactl(["list", "short", "sinks"]);
   if (!output) return [];
-  try {
-    const friendlyNames = { soundboard_discord: "Discord (virtuelles Mikrofon)", soundboard_fluxer: "Fluxer (virtuelles Mikrofon)", soundboard_both: "Discord + Fluxer (beide Mikrofone)" };
-    return JSON.parse(output).map((sink) => ({ name: sink.name, description: friendlyNames[sink.name] || sink.description || sink.name }))
-      .filter((sink) => typeof sink.name === "string" && sink.name.length > 0);
-  } catch (error) { streamDeck.logger.warn("Could not parse audio output list: " + error); return []; }
+  const friendlyNames = {
+    soundboard_discord: "Discord (virtuelles Mikrofon)",
+    soundboard_fluxer: "Fluxer (virtuelles Mikrofon)",
+    soundboard_both: "Discord + Fluxer (beide Mikrofone)"
+  };
+  return output.split(/\r?\n/).filter(Boolean).map((line) => {
+    const name = line.trim().split(/\s+/)[1];
+    return { name, description: friendlyNames[name] || name };
+  }).filter((sink) => typeof sink.name === "string" && sink.name.length > 0);
 }
 async function sendFiles(context) {
-  await streamDeck.ui.sendToPropertyInspector(context, {
-    type: "fileList",
-    files: await listMp3s(),
-    folder: SOUNDS_DIR
-  });
+  await streamDeck.ui.sendToPropertyInspector(context, { type: "fileList", files: await listMp3s(), folder: SOUNDS_DIR });
 }
 async function sendOutputs(context) {
-  await streamDeck.ui.sendToPropertyInspector(context, {
-    type: "audioOutputs",
-    outputs: await listAudioOutputs()
+  await streamDeck.ui.sendToPropertyInspector(context, { type: "audioOutputs", outputs: await listAudioOutputs() });
+}
+function launchPlayer(command, args, env) {
+  return new Promise((resolve) => {
+    let child;
+    try { child = spawn(command, args, { stdio: "ignore", detached: true, env }); }
+    catch { resolve(false); return; }
+    child.once("error", () => resolve(false));
+    child.once("spawn", () => { child.unref(); resolve(true); });
   });
 }
-
 class SoundboardAction extends SingletonAction {
   async onKeyDown(ev) {
     const settings = ev.payload.settings || {};
     const file = safeMp3(settings.file);
     if (!file) { await ev.action.showAlert(); return; }
-    const fullPath = path.join(SOUNDS_DIR, file);
+    const fullPath = path.resolve(SOUNDS_DIR, ...file.split("/"));
+    if (!fullPath.startsWith(SOUNDS_DIR + path.sep)) { await ev.action.showAlert(); return; }
     try {
       await access(fullPath);
       const volume = Math.max(0, Math.min(100, Number(settings.volume ?? 100)));
       const env = { ...process.env };
-      if (typeof settings.output === "string" && settings.output) {
-        env.PULSE_SINK = settings.output;
-      } else {
-        delete env.PULSE_SINK;
-      }
-      const child = spawn("ffplay", ["-nodisp", "-autoexit", "-loglevel", "error", "-volume", String(volume), fullPath], {
-        stdio: "ignore",
-        detached: true,
-        env
-      });
-      child.on("error", () => ev.action.showAlert().catch(() => {}));
-      child.unref();
+      if (typeof settings.output === "string" && settings.output) env.PULSE_SINK = settings.output;
+      else delete env.PULSE_SINK;
+      const args = ["-nodisp", "-autoexit", "-loglevel", "error", "-volume", String(volume), fullPath];
+      const played = await launchPlayer("ffplay", args, env) ||
+        (process.env.FLATPAK_ID ? await launchPlayer("flatpak-spawn", ["--host", "ffplay", ...args], env) : false);
+      if (!played) await ev.action.showAlert();
     } catch { await ev.action.showAlert(); }
   }
   async onPropertyInspectorDidAppear(ev) {
@@ -140,35 +161,22 @@ class SoundboardAction extends SingletonAction {
       try {
         await ensureSoundsDir();
         const openWith = (command, args) => new Promise((resolve) => {
-          let settled = false;
-          const finish = (ok) => {
-            if (settled) return;
-            settled = true;
-            resolve(ok);
-          };
           let child;
-          try {
-            child = spawn(command, args, { stdio: "ignore" });
-          } catch {
-            finish(false);
-            return;
-          }
-          child.once("error", () => finish(false));
-          child.once("close", (code) => finish(code === 0));
+          try { child = spawn(command, args, { stdio: "ignore" }); }
+          catch { resolve(false); return; }
+          child.once("error", () => resolve(false));
+          child.once("close", (code) => resolve(code === 0));
         });
-        const opened =
-          await openWith("xdg-open", [SOUNDS_DIR]) ||
-          await openWith("gio", ["open", SOUNDS_DIR]);
+        const opened = await openWith("xdg-open", [SOUNDS_DIR]) || await openWith("gio", ["open", SOUNDS_DIR]);
         if (!opened) throw new Error("Neither xdg-open nor gio could open the sound folder");
-        streamDeck.logger.info(`Opened sound folder: ${SOUNDS_DIR}`);
+        streamDeck.logger.info("Opened sound folder: " + SOUNDS_DIR);
       } catch (error) {
-        streamDeck.logger.error(`Cannot open sound folder ${SOUNDS_DIR}: ${error}`);
+        streamDeck.logger.error("Cannot open sound folder: " + error);
         await ev.action?.showAlert?.().catch(() => {});
       }
     }
   }
 }
-
 streamDeck.actions.registerAction(new SoundboardAction());
 streamDeck.connect();
-ensureSoundsDir().catch((error) => streamDeck.logger.error(`Cannot create sound folder: ${error}`));
+ensureSoundsDir().catch((error) => streamDeck.logger.error("Cannot create sound folder: " + error));
