@@ -52,7 +52,7 @@ select,input,button{width:100%;box-sizing:border-box;padding:7px}
       volume: Number(volume.value),
       output: output.value
     };
-    send("setSettings", current);
+    send("setSettings", { settings: current });
   }
   function renderFiles(files) {
     const names = files || [];
