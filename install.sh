@@ -19,17 +19,15 @@ MUSIC_DIR="${HOME}/Musik"
 
 # OpenDeck als Flatpak oder native Installation erkennen.
 if command -v flatpak >/dev/null 2>&1 && flatpak info "$APP_ID" >/dev/null 2>&1; then
-  APP_CONFIG="${HOME}/.var/app/${APP_ID}/config"
-  DEFAULT_PLUGIN_DIR="${APP_CONFIG}/opendeck/plugins"
+  DEFAULT_PLUGIN_DIR="${HOME}/.var/app/${APP_ID}/config/opendeck/plugins"
   SOUND_DIR="$MUSIC_DIR"
   say "OpenDeck-Flatpak erkannt."
-  # Zugriff auf den Musik-Ordner des Hosts für das Flatpak freigeben.
-  flatpak override --user --filesystem=xdg-music "$APP_ID"
+  say "Erteile OpenDeck Lese- und Schreibzugriff auf den Musik-Ordner …"
+  flatpak override --user --filesystem=xdg-music:rw "$APP_ID" || die "Flatpak-Berechtigung konnte nicht gesetzt werden. Prüfe, ob Flatpak installiert ist und der Benutzer die Anwendung überschreiben darf."
 else
-  APP_CONFIG="${XDG_CONFIG_HOME:-${HOME}/.config}"
-  DEFAULT_PLUGIN_DIR="${APP_CONFIG}/opendeck/plugins"
+  DEFAULT_PLUGIN_DIR="${XDG_CONFIG_HOME:-${HOME}/.config}/opendeck/plugins"
   SOUND_DIR="$MUSIC_DIR"
-  say "Native OpenDeck-Installation angenommen."
+  say "Native OpenDeck-Installation angenommen; keine Flatpak-Sandbox-Berechtigung erforderlich."
 fi
 
 PLUGIN_DIR="${OPENDECK_PLUGIN_DIR:-$DEFAULT_PLUGIN_DIR}"
@@ -59,4 +57,7 @@ printf '\\nPlugin:       %s\\nMP3-Ordner:   %s\\n' "$DEST" "$SOUND_DIR"
 printf '\\nLege deine MP3-Dateien in den MP3-Ordner und starte OpenDeck neu.\\n'
 printf 'Falls OpenDeck einen anderen Plugin-Ordner verwendet, erneut ausführen mit:\\n'
 printf 'OPENDECK_PLUGIN_DIR="/dein/plugin/ordner" bash install.sh\\n'
-printf '\\nHinweis: Bei einer Flatpak-Installation ist der Zugriff auf den Musik-Ordner per Flatpak-Berechtigung freigegeben.\\n'
+if command -v flatpak >/dev/null 2>&1 && flatpak info "$APP_ID" >/dev/null 2>&1; then
+  printf '\\nFlatpak-Berechtigung gesetzt: xdg-music (Lesen/Schreiben). OpenDeck nach der Installation vollständig beenden und neu starten.\\n'
+fi
+printf '\\nHinweis: ffplay muss für den Plugin-Prozess erreichbar sein. Eine auf dem Host installierte Version ist nicht automatisch innerhalb einer Flatpak-Sandbox verfügbar.\\n'
