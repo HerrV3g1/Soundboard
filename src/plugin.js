@@ -143,6 +143,7 @@ function launchPlayer(command, args, env) {
   });
 }
 class SoundboardAction extends SingletonAction {
+  manifestId = "com.soundboard.plugin.play";
   async onKeyDown(ev) {
     const settings = ev.payload.settings || {};
     const file = safeMp3(settings.file);
