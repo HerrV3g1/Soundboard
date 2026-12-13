@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "esbuild src/plugin.js --bundle --platform=node --format=cjs --external:node:* --outfile=com.soundboard.plugin.sdPlugin/bin/plugin.cjs"
+    "build": "esbuild src/plugin.js --bundle --platform=node --format=esm --external:node:* --banner:js='import { createRequire } from \"node:module\"; const require = createRequire(import.meta.url);' --outfile=com.soundboard.plugin.sdPlugin/bin/plugin.js"
   },
   "dependencies": { "@elgato/streamdeck": "^2.0.0" },
   "devDependencies": { "esbuild": "^0.24.0" }
