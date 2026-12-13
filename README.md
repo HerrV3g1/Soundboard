@@ -4,7 +4,7 @@ MP3-Soundboard-Plugin für OpenDeck unter Linux (insbesondere Bazzite) und kompa
 
 ## Funktionen
 - Pro Taste eine MP3-Datei per Dropdown auswählen
-- Individuelle Lautstärke pro Taste (0–100 %)
+- Individuelle Lautstärke pro Taste (0–100 %)\n- Ausgabekanal pro Taste auswählbar (PipeWire/PulseAudio)
 - Mehrere Clips parallel abspielen
 - Automatische Erstellung des MP3-Ordners
 - Neue MP3s über „MP3-Liste aktualisieren“ erkennen
@@ -34,10 +34,10 @@ Das Installationsskript prüft die benötigten Programme und die Node.js-Version
 Bei OpenDeck als Flatpak setzt der Installer zusätzlich folgende Berechtigung:
 
 ```bash
-flatpak override --user --filesystem=xdg-music:rw me.amankhanna.opendeck
+flatpak override --user --filesystem=xdg-music:rw --socket=pulseaudio --talk-name=org.freedesktop.Flatpak me.amankhanna.opendeck
 ```
 
-Damit erhält OpenDeck Lese- und Schreibzugriff auf den vom System definierten Musik-Ordner. Es wird kein vollständiger Zugriff auf das gesamte Home-Verzeichnis erteilt. Die Berechtigung bleibt bestehen, bis sie manuell zurückgesetzt wird.
+Damit erhält OpenDeck Lese- und Schreibzugriff auf den Musik-Ordner, Zugriff auf den PulseAudio-kompatiblen Audio-Socket von PipeWire sowie die Möglichkeit, über `flatpak-spawn` die Audio-Ausgänge des Hosts abzufragen. Es wird kein vollständiger Zugriff auf das gesamte Home-Verzeichnis erteilt. Die Berechtigungen bleiben bestehen, bis sie manuell zurückgesetzt werden.
 
 Berechtigung prüfen:
 
@@ -45,13 +45,13 @@ Berechtigung prüfen:
 flatpak info --show-permissions me.amankhanna.opendeck
 ```
 
-Berechtigung bei Bedarf manuell erneut setzen:
+Alle benötigten Berechtigungen bei Bedarf manuell erneut setzen:
 
 ```bash
 flatpak override --user --filesystem=xdg-music:rw me.amankhanna.opendeck
 ```
 
-Nur diese zusätzliche Berechtigung zurücknehmen:
+Die Musikordner-Berechtigung separat zurücknehmen (Audio-Berechtigung bleibt davon unberührt):
 
 ```bash
 flatpak override --user --nofilesystem=xdg-music me.amankhanna.opendeck
@@ -98,11 +98,11 @@ Bei einer Flatpak-Installation muss OpenDeck die Berechtigung `xdg-music:rw` bes
 
 ## Wiedergabe
 
-Beim Tastendruck startet `ffplay` mit der für diese Taste gespeicherten Lautstärke. Ein eigener Prozess pro Tastendruck erlaubt parallele Wiedergabe. Ein erneuter Tastendruck startet einen weiteren Clip; Stoppen bereits laufender Clips ist derzeit nicht implementiert.
+Im Property Inspector kann unter **Audio-Ausgabekanal** ein erkannter PipeWire-/PulseAudio-Ausgang gewählt werden. Die Auswahl wird pro Taste gespeichert. „Systemstandard“ verwendet den aktuell in Linux eingestellten Standardausgang. Die Liste lässt sich über **Ausgabekanäle aktualisieren** neu einlesen. Beim Tastendruck startet `ffplay` mit dem gewählten Ausgang und der für diese Taste gespeicherten Lautstärke. Ein eigener Prozess pro Tastendruck erlaubt parallele Wiedergabe. Ein erneuter Tastendruck startet einen weiteren Clip; Stoppen bereits laufender Clips ist derzeit nicht implementiert.
 
 ## Teststatus
 
-Erster Entwicklungsstand; Plugin-Laden, Property Inspector und Audiowiedergabe müssen mit der konkreten OpenDeck-Version auf dem Zielsystem getestet werden. Die Flatpak-Dateisystemberechtigung wird vom Installer gesetzt; die Verfügbarkeit von `ffplay` innerhalb der Sandbox ist installationsabhängig.
+Erster Entwicklungsstand; Plugin-Laden, Property Inspector und Audiowiedergabe müssen mit der konkreten OpenDeck-Version auf dem Zielsystem getestet werden. Der Installer setzt die Flatpak-Dateisystem- und Audioberechtigungen. Die Geräteerkennung erfolgt über `pactl` (bei Flatpak optional über `flatpak-spawn --host pactl`). Die Verfügbarkeit von `ffplay` innerhalb der Sandbox ist installationsabhängig.
 
 ## Lizenz
 
