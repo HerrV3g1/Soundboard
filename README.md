@@ -15,9 +15,9 @@ MP3-Soundboard-Plugin für OpenDeck unter Linux (insbesondere Bazzite) und kompa
 ## Voraussetzungen
 - OpenDeck mit Stream-Deck-Plugin-Unterstützung
 - Node.js 20 oder neuer, npm und Git
-- ffplay (aus FFmpeg) auf dem Host
+- ffmpeg (aus FFmpeg) und paplay (z. B. aus pulseaudio-utils) auf dem Host
 
-Bei OpenDeck als Flatpak versucht das Plugin zuerst ffplay innerhalb der Sandbox. Falls das nicht gestartet werden kann, wird die Host-Version über flatpak-spawn verwendet. Dafür ist die Berechtigung org.freedesktop.Flatpak=talk erforderlich.
+Bei OpenDeck als Flatpak startet das Plugin ffmpeg und paplay auf dem Host über flatpak-spawn, damit die Wiedergabe denselben PipeWire-/PulseAudio-Server wie die virtuellen Ausgänge verwendet. Dafür ist die Berechtigung org.freedesktop.Flatpak=talk erforderlich. ffmpeg dekodiert die MP3-Datei in einen WAV-Datenstrom; paplay gibt diesen am ausgewählten Ausgang aus.
 
 ## Installation
 Im Terminal ausführen:
@@ -58,7 +58,7 @@ Die Geräte werden beim Öffnen bzw. Aktualisieren der Ausgabeliste geprüft und
     pactl list short sinks
     pactl list short sources
 
-Die Auswahl wird pro Taste gespeichert. Systemstandard verwendet den aktuell in Linux eingestellten Standardausgang. Ein eigener ffplay-Prozess pro Tastendruck erlaubt parallele Wiedergabe. Stoppen bereits laufender Clips ist derzeit nicht implementiert.
+Die Auswahl wird pro Taste gespeichert. Systemstandard verwendet den aktuell in Linux eingestellten Standardausgang. Ein eigener ffmpeg-/paplay-Prozess pro Tastendruck erlaubt parallele Wiedergabe. Die Lautstärkeregelung wird beim Dekodieren angewendet. Stoppen bereits laufender Clips ist derzeit nicht implementiert.
 
 ## Manuelle Installation
     npm install
