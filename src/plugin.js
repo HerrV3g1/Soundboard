@@ -4,9 +4,8 @@ import { mkdir, readdir, access } from "node:fs/promises";
 import path from "node:path";
 import os from "node:os";
 
-const DATA_ROOT = path.join(process.env.XDG_DATA_HOME || path.join(os.homedir(), ".local", "share"), "opendeck", "soundboard");
-const SOUNDS_DIR = path.join(DATA_ROOT, "sounds");
-
+const SOUNDS_DIR = path.join(os.homedir(), "Musik");
+ 
 async function ensureSoundsDir() {
   await mkdir(SOUNDS_DIR, { recursive: true });
 }
@@ -46,8 +45,6 @@ class SoundboardAction extends SingletonAction {
     if (ev.payload?.type === "openFolder") {
       try {
         await ensureSoundsDir();
-        // Wait for the opener to report success. A spawn "error" event alone
-        // does not catch commands such as xdg-open exiting with a non-zero code.
         const openWith = (command, args) => new Promise((resolve) => {
           let settled = false;
           const finish = (ok) => {
