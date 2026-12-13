@@ -49,7 +49,11 @@ function runCapture(command, args) {
 }
 async function listAudioOutputs() {
   // PipeWire on Bazzite normally exposes PulseAudio-compatible sinks via pactl.
-  const output = await runCapture("pactl", ["-f", "json", "list", "sinks"]);
+  let output = await runCapture("pactl", ["-f", "json", "list", "sinks"]);
+  // OpenDeck Flatpak may not contain pactl; query the host when permitted.
+  if (!output) {
+    output = await runCapture("flatpak-spawn", ["--host", "pactl", "-f", "json", "list", "sinks"]);
+  }
   if (!output) return [];
   try {
     return JSON.parse(output).map((sink) => ({
