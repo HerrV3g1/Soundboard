@@ -9,7 +9,7 @@ function readUserDir(key, fallback) {
   try {
     const config = readFileSync(path.join(os.homedir(), ".config", "user-dirs.dirs"), "utf8");
     const match = config.match(new RegExp("^" + key + '="(.*)"$', "m"));
-    if (match?.[1]) return path.resolve(match[1].replace(/\\$HOME/g, os.homedir()));
+    if (match?.[1]) return path.resolve(match[1].replace(/\$HOME/g, os.homedir()));
   } catch {}
   return path.join(os.homedir(), fallback);
 }
