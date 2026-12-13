@@ -53,6 +53,7 @@ select,input,button{width:100%;box-sizing:border-box;padding:7px}
       output: output.value
     };
     send("setSettings", current);
+    send("sendToPlugin", { type: "persistSettings", settings: current });
   }
   function renderFiles(files) {
     const names = files || [];
@@ -106,6 +107,7 @@ select,input,button{width:100%;box-sizing:border-box;padding:7px}
     ws.onopen = () => {
       ws.send(JSON.stringify({ event: registerEvent, uuid: propertyInspectorUUID }));
       send("getSettings", {});
+      send("sendToPlugin", { type: "loadPersistedSettings" });
       send("sendToPlugin", { type: "refreshFiles" });
       send("sendToPlugin", { type: "refreshOutputs" });
     };
@@ -119,6 +121,15 @@ select,input,button{width:100%;box-sizing:border-box;padding:7px}
           file.add(new Option(current.file, current.file));
         }
         file.value = current.file || "";
+        output.value = current.output || "";
+      }
+      if (msg.event === "sendToPropertyInspector" && msg.payload?.type === "persistedSettings") {
+        current = { ...current, ...(msg.payload.settings || {}) };
+        volume.value = current.volume ?? 100;
+        volumeValue.textContent = volume.value + " %";
+        if (current.file && ![...file.options].some(option => option.value === current.file)) file.add(new Option(current.file, current.file));
+        file.value = current.file || "";
+        if (current.output && ![...output.options].some(option => option.value === current.output)) output.add(new Option(current.output, current.output));
         output.value = current.output || "";
       }
       if (msg.event === "sendToPropertyInspector" && msg.payload?.type === "fileList") {
