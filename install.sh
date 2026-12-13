@@ -17,14 +17,16 @@ NODE_MAJOR="$(node -p 'Number(process.versions.node.split(".")[0])')"
 
 # OpenDeck als Flatpak oder native Installation erkennen.
 if command -v flatpak >/dev/null 2>&1 && flatpak info "$APP_ID" >/dev/null 2>&1; then
+  APP_CONFIG="${HOME}/.var/app/${APP_ID}/config"
   APP_DATA="${HOME}/.var/app/${APP_ID}/data"
-  DEFAULT_PLUGIN_DIR="${APP_DATA}/opendeck/plugins"
+  DEFAULT_PLUGIN_DIR="${APP_CONFIG}/opendeck/plugins"
   SOUND_DIR="${APP_DATA}/opendeck/soundboard/sounds"
   say "OpenDeck-Flatpak erkannt."
 else
   XDG_DATA_HOME="${XDG_DATA_HOME:-${HOME}/.local/share}"
+  APP_CONFIG="${XDG_CONFIG_HOME:-${HOME}/.config}"
   APP_DATA="$XDG_DATA_HOME"
-  DEFAULT_PLUGIN_DIR="${XDG_DATA_HOME}/opendeck/plugins"
+  DEFAULT_PLUGIN_DIR="${APP_CONFIG}/opendeck/plugins"
   SOUND_DIR="${XDG_DATA_HOME}/opendeck/soundboard/sounds"
   say "Native OpenDeck-Installation angenommen."
 fi
