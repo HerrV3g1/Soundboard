@@ -53,7 +53,7 @@ select,input,button{width:100%;box-sizing:border-box;padding:7px}
       output: output.value
     };
     send("setSettings", current);
-    send("sendToPlugin", { type: "persistSettings", settings: current });
+    send("sendToPlugin", { type: "persistSettings", actionContext: context, settings: current });
   }
   function renderFiles(files) {
     const names = files || [];
@@ -107,7 +107,8 @@ select,input,button{width:100%;box-sizing:border-box;padding:7px}
     ws.onopen = () => {
       ws.send(JSON.stringify({ event: registerEvent, uuid: propertyInspectorUUID }));
       send("getSettings", {});
-      send("sendToPlugin", { type: "loadPersistedSettings" });
+      // Include context in payload too: OpenDeck's Node SDK event wrapper can omit ev.context.
+      send("sendToPlugin", { type: "loadPersistedSettings", actionContext: context });
       send("sendToPlugin", { type: "refreshFiles" });
       send("sendToPlugin", { type: "refreshOutputs" });
     };
