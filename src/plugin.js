@@ -127,25 +127,32 @@ async function removeDuplicateSoundboardModules() {
     return;
   }
 
-  const seen = new Set();
   for (const line of output.split(/\r?\n/).filter(Boolean)) {
     const match = line.trim().match(/^(\d+)\s+(\S+)\s+(.*)$/);
     if (!match) continue;
     const [, id, moduleName, args] = match;
-    if (moduleName !== "module-null-sink" && moduleName !== "module-combine-sink") continue;
     const sinkMatch = args.match(/(?:^|\s)sink_name=([^\s]+)/);
     const sinkName = sinkMatch?.[1];
-    if (!["soundboard_discord", "soundboard_fluxer", "soundboard_both"].includes(sinkName)) continue;
-
-    const key = moduleName + ":" + sinkName;
-    if (seen.has(key)) {
+    if (sinkName === "soundboard_both" && moduleName === "module-combine-sink") {
       const unloaded = await runPactlCommand(["unload-module", id]);
-      if (unloaded) streamDeck.logger.info("Removed duplicate Soundboard module " + id + " (" + key + ").");
-      else streamDeck.logger.warn("Could not remove duplicate Soundboard module " + id + " (" + key + ").");
+      if (unloaded) streamDeck.logger.info("Recreating combined Soundboard sink to include GoXLR headphones (module " + id + ").");
+      else streamDeck.logger.warn("Could not recreate combined Soundboard sink (module " + id + ").");
+      continue;
+    }
+    if (moduleName !== "module-null-sink") continue;
+    if (sinkName !== "soundboard_discord" && sinkName !== "soundboard_fluxer") continue;
+    // Keep the first virtual input and remove any duplicate instances.
+    if (!globalThis.__soundboardSeenNullSinks) globalThis.__soundboardSeenNullSinks = new Set();
+    const seen = globalThis.__soundboardSeenNullSinks;
+    if (seen.has(sinkName)) {
+      const unloaded = await runPactlCommand(["unload-module", id]);
+      if (unloaded) streamDeck.logger.info("Removed duplicate Soundboard module " + id + " (" + sinkName + ").");
+      else streamDeck.logger.warn("Could not remove duplicate Soundboard module " + id + " (" + sinkName + ").");
     } else {
-      seen.add(key);
+      seen.add(sinkName);
     }
   }
+  if (globalThis.__soundboardSeenNullSinks) globalThis.__soundboardSeenNullSinks.clear();
 }
 
 async function ensureVirtualInputs() {
@@ -164,9 +171,19 @@ async function ensureVirtualInputs() {
       }
     }
     sinks = await listSinkNames() || sinks;
-    if (sinks.includes("soundboard_discord") && sinks.includes("soundboard_fluxer") && !sinks.includes("soundboard_both")) {
-      const loaded = await runPactlCommand(["load-module", "module-combine-sink", "sink_name=soundboard_both", "slaves=soundboard_discord,soundboard_fluxer", "sink_properties=device.description=Soundboard\\ Discord\\ +\\ Fluxer"]);
-      if (!loaded) streamDeck.logger.warn("Could not create combined Discord + Fluxer audio sink.");
+    const headphoneSink = sinks.find((name) => name.includes("GoXLRMini") && name.includes("Headphones"));
+    if (!sinks.includes("soundboard_both")) {
+      const slaves = ["soundboard_discord", "soundboard_fluxer"];
+      if (headphoneSink) slaves.push(headphoneSink);
+      else streamDeck.logger.warn("GoXLR headphone sink not found; combined Soundboard sink will only include Discord and Fluxer.");
+      const loaded = await runPactlCommand([
+        "load-module", "module-combine-sink",
+        "sink_name=soundboard_both",
+        "slaves=" + slaves.join(","),
+        "sink_properties=device.description=Soundboard\\ Discord\\ +\\ Fluxer\\ +\\ Kopfhörer"
+      ]);
+      if (!loaded) streamDeck.logger.warn("Could not create combined Discord + Fluxer + GoXLR headphones audio sink.");
+      else streamDeck.logger.info("Created combined Soundboard sink with outputs: " + slaves.join(", "));
     }
   })();
   try {
