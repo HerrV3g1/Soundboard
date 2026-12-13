@@ -86,7 +86,7 @@ select,input,button{width:100%;box-sizing:border-box;padding:7px}
   document.getElementById("refresh").addEventListener("click", () => send("sendToPlugin", { type: "refreshFiles" }));
   document.getElementById("refreshOutputs").addEventListener("click", () => send("sendToPlugin", { type: "refreshOutputs" }));
 
-  window.connectElgatoStreamDeckSocket = (port, uuid, registerEvent, info, actionInfo) => {
+  window.connectElgatoStreamDeckSocket = (port, propertyInspectorUUID, registerEvent, info, actionInfo) => {
     let parsed = {};
     try {
       parsed = typeof actionInfo === "string" ? JSON.parse(actionInfo) : (actionInfo || {});
@@ -94,7 +94,9 @@ select,input,button{width:100%;box-sizing:border-box;padding:7px}
       console.error("Soundboard: actionInfo konnte nicht gelesen werden", error);
     }
     action = parsed.action || "com.soundboard.plugin.play";
-    context = parsed.context || "";
+    // OpenDeck identifies the property-inspector WebSocket by the action context.
+    // Some builds omit context from actionInfo, so use the registered PI UUID as fallback.
+    context = parsed.context || propertyInspectorUUID || "";
     current = { ...current, ...(parsed.payload?.settings || {}) };
     if (!context) {
       console.error("Soundboard: OpenDeck hat keinen gültigen Action-Kontext übergeben.");
