@@ -232,8 +232,18 @@ class SoundboardAction extends SingletonAction {
       if (typeof settings.output === "string" && settings.output) env.PULSE_SINK = settings.output;
       else delete env.PULSE_SINK;
       const args = ["-nodisp", "-autoexit", "-loglevel", "error", "-volume", String(volume), fullPath];
-      const played = await launchPlayer("ffplay", args, env) ||
-        (process.env.FLATPAK_ID ? await launchPlayer("flatpak-spawn", ["--host", "ffplay", ...args], env) : false);
+      // In Flatpak, play on the host so ffplay reaches the same PipeWire server
+      // as pactl and the virtual Soundboard sinks. Forward the selected sink explicitly.
+      let played = false;
+      if (process.env.FLATPAK_ID) {
+        const hostArgs = ["--host"];
+        if (env.PULSE_SINK) hostArgs.push("--env=PULSE_SINK=" + env.PULSE_SINK);
+        hostArgs.push("ffplay", ...args);
+        played = await launchPlayer("flatpak-spawn", hostArgs, env) ||
+          await launchPlayer("ffplay", args, env);
+      } else {
+        played = await launchPlayer("ffplay", args, env);
+      }
       if (!played) await ev.action.showAlert();
     } catch (error) {
       streamDeck.logger.error("Soundboard playback failed for " + file + ": " + error);
