@@ -6,24 +6,46 @@
   "Author": "Soundboard contributors",
   "Version": "1.0.0.0",
   "SDKVersion": 2,
-  "Software": { "MinimumVersion": "6.4" },
+  "Software": {
+    "MinimumVersion": "6.4"
+  },
   "OS": [
-    { "Platform": "windows", "MinimumVersion": "10" },
-    { "Platform": "mac", "MinimumVersion": "10.15" }
+    {
+      "Platform": "windows",
+      "MinimumVersion": "10"
+    },
+    {
+      "Platform": "mac",
+      "MinimumVersion": "10.15"
+    },
+    {
+      "Platform": "linux"
+    }
   ],
   "CodePath": "bin/plugin.js",
   "CodePathLin": "bin/plugin.js",
-  "Nodejs": { "Version": "20" },
+  "Nodejs": {
+    "Version": "20"
+  },
   "Icon": "imgs/plugin.svg",
   "Category": "Audio",
   "CategoryIcon": "imgs/plugin.svg",
-  "Actions": [{
-    "UUID": "com.soundboard.plugin.play",
-    "Name": "Play Sound",
-    "Tooltip": "Play the configured MP3 sound",
-    "Icon": "imgs/action.svg",
-    "PropertyInspectorPath": "ui/inspector.html",
-    "Controllers": ["Keypad"],
-    "States": [{ "Image": "imgs/action.svg", "Title": "Sound" }]
-  }]
+  "Actions": [
+    {
+      "UUID": "com.soundboard.plugin.play",
+      "Name": "Play Sound",
+      "Tooltip": "Play the configured MP3 sound",
+      "Icon": "imgs/action.svg",
+      "PropertyInspectorPath": "ui/inspector.html",
+      "Controllers": [
+        "Keypad"
+      ],
+      "States": [
+        {
+          "Image": "imgs/action.svg",
+          "Title": "Sound"
+        }
+      ]
+    }
+  ]
 }
