@@ -4,7 +4,7 @@
   "Name": "Soundboard",
   "Description": "Play individual MP3 clips with per-key volume control.",
   "Author": "Soundboard contributors",
-  "Version": "1.0.0.0",
+  "Version": "1.0.0.1",
   "SDKVersion": 2,
   "Software": {
     "MinimumVersion": "6.4"
