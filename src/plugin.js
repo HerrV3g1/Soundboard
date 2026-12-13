@@ -4,23 +4,19 @@ import { mkdir, readdir, access } from "node:fs/promises";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import os from "node:os";
+
 function resolveMusicDir() {
-  // Respect the user's localized XDG music directory (e.g. ~/Musik on German systems).
   try {
     const config = readFileSync(path.join(os.homedir(), ".config", "user-dirs.dirs"), "utf8");
     const match = config.match(/^XDG_MUSIC_DIR="(.*)"$/m);
-    if (match?.[1]) {
-      const configured = match[1]
-        .replace(/\$HOME/g, os.homedir());
-      return path.resolve(configured);
-    }
+    if (match?.[1]) return path.resolve(match[1].replace(/\$HOME/g, os.homedir()));
   } catch {
     // Fall back to the conventional German music directory.
   }
   return path.join(os.homedir(), "Musik");
 }
 const SOUNDS_DIR = resolveMusicDir();
- 
+
 async function ensureSoundsDir() {
   await mkdir(SOUNDS_DIR, { recursive: true });
 }
@@ -35,6 +31,50 @@ function safeMp3(name) {
   if (typeof name !== "string" || !/^[^/\\]+\.mp3$/i.test(name) || name === "." || name === "..") return null;
   return name;
 }
+function runCapture(command, args) {
+  return new Promise((resolve) => {
+    let output = "";
+    let child;
+    try {
+      child = spawn(command, args, { stdio: ["ignore", "pipe", "ignore"] });
+    } catch {
+      resolve(null);
+      return;
+    }
+    child.stdout.setEncoding("utf8");
+    child.stdout.on("data", (chunk) => { output += chunk; });
+    child.once("error", () => resolve(null));
+    child.once("close", (code) => resolve(code === 0 ? output : null));
+  });
+}
+async function listAudioOutputs() {
+  // PipeWire on Bazzite normally exposes PulseAudio-compatible sinks via pactl.
+  const output = await runCapture("pactl", ["-f", "json", "list", "sinks"]);
+  if (!output) return [];
+  try {
+    return JSON.parse(output).map((sink) => ({
+      name: sink.name,
+      description: sink.description || sink.name
+    })).filter((sink) => typeof sink.name === "string" && sink.name.length > 0);
+  } catch (error) {
+    streamDeck.logger.warn(`Could not parse audio output list: ${error}`);
+    return [];
+  }
+}
+async function sendFiles(context) {
+  await streamDeck.ui.sendToPropertyInspector(context, {
+    type: "fileList",
+    files: await listMp3s(),
+    folder: SOUNDS_DIR
+  });
+}
+async function sendOutputs(context) {
+  await streamDeck.ui.sendToPropertyInspector(context, {
+    type: "audioOutputs",
+    outputs: await listAudioOutputs()
+  });
+}
+
 class SoundboardAction extends SingletonAction {
   async onKeyDown(ev) {
     const settings = ev.payload.settings || {};
@@ -44,18 +84,27 @@ class SoundboardAction extends SingletonAction {
     try {
       await access(fullPath);
       const volume = Math.max(0, Math.min(100, Number(settings.volume ?? 100)));
-      const child = spawn("ffplay", ["-nodisp", "-autoexit", "-loglevel", "error", "-volume", String(volume), fullPath], { stdio: "ignore", detached: true });
+      const env = { ...process.env };
+      if (typeof settings.output === "string" && settings.output) {
+        env.PULSE_SINK = settings.output;
+      } else {
+        delete env.PULSE_SINK;
+      }
+      const child = spawn("ffplay", ["-nodisp", "-autoexit", "-loglevel", "error", "-volume", String(volume), fullPath], {
+        stdio: "ignore",
+        detached: true,
+        env
+      });
       child.on("error", () => ev.action.showAlert().catch(() => {}));
       child.unref();
     } catch { await ev.action.showAlert(); }
   }
   async onPropertyInspectorDidAppear(ev) {
-    await streamDeck.ui.sendToPropertyInspector(ev.context, { type: "fileList", files: await listMp3s(), folder: SOUNDS_DIR });
+    await Promise.all([sendFiles(ev.context), sendOutputs(ev.context)]);
   }
   async onSendToPlugin(ev) {
-    if (ev.payload?.type === "refreshFiles") {
-      await streamDeck.ui.sendToPropertyInspector(ev.context, { type: "fileList", files: await listMp3s(), folder: SOUNDS_DIR });
-    }
+    if (ev.payload?.type === "refreshFiles") await sendFiles(ev.context);
+    if (ev.payload?.type === "refreshOutputs") await sendOutputs(ev.context);
     if (ev.payload?.type === "openFolder") {
       try {
         await ensureSoundsDir();
@@ -79,9 +128,7 @@ class SoundboardAction extends SingletonAction {
         const opened =
           await openWith("xdg-open", [SOUNDS_DIR]) ||
           await openWith("gio", ["open", SOUNDS_DIR]);
-        if (!opened) {
-          throw new Error("Neither xdg-open nor gio could open the sound folder");
-        }
+        if (!opened) throw new Error("Neither xdg-open nor gio could open the sound folder");
         streamDeck.logger.info(`Opened sound folder: ${SOUNDS_DIR}`);
       } catch (error) {
         streamDeck.logger.error(`Cannot open sound folder ${SOUNDS_DIR}: ${error}`);
@@ -90,6 +137,7 @@ class SoundboardAction extends SingletonAction {
     }
   }
 }
+
 streamDeck.actions.registerAction(new SoundboardAction());
 streamDeck.connect();
 ensureSoundsDir().catch((error) => streamDeck.logger.error(`Cannot create sound folder: ${error}`));
