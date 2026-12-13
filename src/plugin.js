@@ -119,12 +119,12 @@ async function removeDuplicateSoundboardModules() {
   }
 
   const seen = new Set();
-  for (const line of output.split(/\\r?\\n/).filter(Boolean)) {
-    const match = line.trim().match(/^(\\d+)\\s+(\\S+)\\s+(.*)$/);
+  for (const line of output.split(/\r?\n/).filter(Boolean)) {
+    const match = line.trim().match(/^(\d+)\s+(\S+)\s+(.*)$/);
     if (!match) continue;
     const [, id, moduleName, args] = match;
     if (moduleName !== "module-null-sink" && moduleName !== "module-combine-sink") continue;
-    const sinkMatch = args.match(/(?:^|\\s)sink_name=([^\\s]+)/);
+    const sinkMatch = args.match(/(?:^|\s)sink_name=([^\s]+)/);
     const sinkName = sinkMatch?.[1];
     if (!["soundboard_discord", "soundboard_fluxer", "soundboard_both"].includes(sinkName)) continue;
 
@@ -150,13 +150,13 @@ async function ensureVirtualInputs() {
     }
     for (const [name, description] of [["soundboard_discord", "Soundboard Discord"], ["soundboard_fluxer", "Soundboard Fluxer"]]) {
       if (!sinks.includes(name)) {
-        const loaded = await runPactlCommand(["load-module", "module-null-sink", "sink_name=" + name, "sink_properties=device.description=" + description.replace(/ /g, "\\\\ ")]);
+        const loaded = await runPactlCommand(["load-module", "module-null-sink", "sink_name=" + name, "sink_properties=device.description=" + description.replace(/ /g, "\\ ")]);
         if (!loaded) streamDeck.logger.warn("Could not create virtual audio sink: " + name);
       }
     }
     sinks = await listSinkNames() || sinks;
     if (sinks.includes("soundboard_discord") && sinks.includes("soundboard_fluxer") && !sinks.includes("soundboard_both")) {
-      const loaded = await runPactlCommand(["load-module", "module-combine-sink", "sink_name=soundboard_both", "slaves=soundboard_discord,soundboard_fluxer", "sink_properties=device.description=Soundboard\\\\ Discord\\\\ +\\\\ Fluxer"]);
+      const loaded = await runPactlCommand(["load-module", "module-combine-sink", "sink_name=soundboard_both", "slaves=soundboard_discord,soundboard_fluxer", "sink_properties=device.description=Soundboard\\ Discord\\ +\\ Fluxer"]);
       if (!loaded) streamDeck.logger.warn("Could not create combined Discord + Fluxer audio sink.");
     }
   })();
@@ -176,8 +176,8 @@ async function listAudioOutputs() {
     soundboard_both: "Discord + Fluxer (beide Mikrofone)"
   };
   const unique = new Map();
-  for (const line of output.split(/\\r?\\n/).filter(Boolean)) {
-    const name = line.trim().split(/\\s+/)[1];
+  for (const line of output.split(/\r?\n/).filter(Boolean)) {
+    const name = line.trim().split(/\s+/)[1];
     if (typeof name !== "string" || !name || unique.has(name)) continue;
     unique.set(name, { name, description: friendlyNames[name] || name });
   }
