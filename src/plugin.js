@@ -1,6 +1,6 @@
 import streamDeck, { SingletonAction } from "@elgato/streamdeck";
 import { spawn } from "node:child_process";
-import { mkdir, readdir, access, stat } from "node:fs/promises";
+import { mkdir, readdir, access, stat, readFile, writeFile } from "node:fs/promises";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import os from "node:os";
@@ -28,6 +28,28 @@ async function resolveSoundsDir() {
   return candidates[0];
 }
 const SOUNDS_DIR = await resolveSoundsDir();
+const SETTINGS_FILE = path.join(os.homedir(), ".var", "app", "me.amankhanna.opendeck", "data", "opendeck", "plugins", "com.soundboard.plugin.sdPlugin", "settings.json");
+let settingsStore = {};
+async function loadSettingsStore() {
+  try {
+    const parsed = JSON.parse(await readFile(SETTINGS_FILE, "utf8"));
+    if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) settingsStore = parsed;
+  } catch {}
+}
+async function persistSettings(context, settings) {
+  if (typeof context !== "string" || !context || !settings || typeof settings !== "object") return;
+  settingsStore[context] = {
+    file: typeof settings.file === "string" ? settings.file : "",
+    volume: Number.isFinite(Number(settings.volume)) ? Math.max(0, Math.min(100, Number(settings.volume))) : 100,
+    output: typeof settings.output === "string" ? settings.output : ""
+  };
+  await mkdir(path.dirname(SETTINGS_FILE), { recursive: true });
+  await writeFile(SETTINGS_FILE, JSON.stringify(settingsStore, null, 2), "utf8");
+}
+async function storedSettings(context) {
+  await loadSettingsStore();
+  return settingsStore[context] || {};
+}
 async function ensureSoundsDir() { await mkdir(SOUNDS_DIR, { recursive: true }); }
 async function collectMp3s(directory = SOUNDS_DIR, relative = "") {
   const entries = await readdir(directory, { withFileTypes: true });
@@ -139,9 +161,15 @@ function launchPlayer(command, args, env) {
 class SoundboardAction extends SingletonAction {
   manifestId = "com.soundboard.plugin.play";
   async onKeyDown(ev) {
-    const settings = ev.payload.settings || {};
+    const hostSettings = ev.payload?.settings;
+    const settings = hostSettings && Object.keys(hostSettings).length ? hostSettings : await storedSettings(ev.context);
+    streamDeck.logger.info("Soundboard keyDown context=" + ev.context + " file=" + String(settings.file || "<none>"));
     const file = safeMp3(settings.file);
-    if (!file) { await ev.action.showAlert(); return; }
+    if (!file) {
+      streamDeck.logger.warn("No valid MP3 configured for action context " + ev.context);
+      await ev.action.showAlert();
+      return;
+    }
     const fullPath = path.resolve(SOUNDS_DIR, ...file.split("/"));
     if (!fullPath.startsWith(SOUNDS_DIR + path.sep)) { await ev.action.showAlert(); return; }
     try {
@@ -154,12 +182,28 @@ class SoundboardAction extends SingletonAction {
       const played = await launchPlayer("ffplay", args, env) ||
         (process.env.FLATPAK_ID ? await launchPlayer("flatpak-spawn", ["--host", "ffplay", ...args], env) : false);
       if (!played) await ev.action.showAlert();
-    } catch { await ev.action.showAlert(); }
+    } catch (error) {
+      streamDeck.logger.error("Soundboard playback failed for " + file + ": " + error);
+      await ev.action.showAlert();
+    }
   }
   async onPropertyInspectorDidAppear(ev) {
     await Promise.all([sendFiles(ev.context), sendOutputs(ev.context)]);
   }
   async onSendToPlugin(ev) {
+    if (ev.payload?.type === "persistSettings") {
+      try {
+        await persistSettings(ev.context, ev.payload.settings || {});
+        streamDeck.logger.info("Persisted settings for " + ev.context + ": " + String(ev.payload.settings?.file || "<none>"));
+      } catch (error) {
+        streamDeck.logger.error("Could not persist settings: " + error);
+        await ev.action?.showAlert?.().catch(() => {});
+      }
+    }
+    if (ev.payload?.type === "loadPersistedSettings") {
+      const settings = await storedSettings(ev.context);
+      await streamDeck.ui.sendToPropertyInspector({ type: "persistedSettings", settings });
+    }
     if (ev.payload?.type === "refreshFiles") await sendFiles(ev.context);
     if (ev.payload?.type === "refreshOutputs") await sendOutputs(ev.context);
     if (ev.payload?.type === "openFolder") {
