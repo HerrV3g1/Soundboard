@@ -23,7 +23,7 @@ if command -v flatpak >/dev/null 2>&1 && flatpak info "$APP_ID" >/dev/null 2>&1;
   SOUND_DIR="$MUSIC_DIR"
   say "OpenDeck-Flatpak erkannt."
   say "Erteile OpenDeck Lese- und Schreibzugriff auf den Musik-Ordner …"
-  flatpak override --user --filesystem=xdg-music:rw "$APP_ID" || die "Flatpak-Berechtigung konnte nicht gesetzt werden. Prüfe, ob Flatpak installiert ist und der Benutzer die Anwendung überschreiben darf."
+  flatpak override --user --filesystem=xdg-music:rw --socket=pulseaudio --talk-name=org.freedesktop.Flatpak "$APP_ID" || die "Flatpak-Berechtigungen konnten nicht gesetzt werden. Prüfe, ob Flatpak installiert ist und der Benutzer die Anwendung überschreiben darf."
 else
   DEFAULT_PLUGIN_DIR="${XDG_CONFIG_HOME:-${HOME}/.config}/opendeck/plugins"
   SOUND_DIR="$MUSIC_DIR"
@@ -58,6 +58,6 @@ printf '\\nLege deine MP3-Dateien in den MP3-Ordner und starte OpenDeck neu.\\n'
 printf 'Falls OpenDeck einen anderen Plugin-Ordner verwendet, erneut ausführen mit:\\n'
 printf 'OPENDECK_PLUGIN_DIR="/dein/plugin/ordner" bash install.sh\\n'
 if command -v flatpak >/dev/null 2>&1 && flatpak info "$APP_ID" >/dev/null 2>&1; then
-  printf '\\nFlatpak-Berechtigung gesetzt: xdg-music (Lesen/Schreiben). OpenDeck nach der Installation vollständig beenden und neu starten.\\n'
+  printf '\\nFlatpak-Berechtigungen gesetzt: xdg-music (Lesen/Schreiben), PulseAudio/PipeWire-Audio und Flatpak-Host-Abfrage für die Geräteerkennung. OpenDeck vollständig beenden und neu starten.\\n'
 fi
 printf '\\nHinweis: ffplay muss für den Plugin-Prozess erreichbar sein. Eine auf dem Host installierte Version ist nicht automatisch innerhalb einer Flatpak-Sandbox verfügbar.\\n'
