@@ -1,1 +1,21 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect x="4" y="4" width="56" height="56" rx="12" fill="#252a34"/><path d="M28 16v32l-9-8h-7V24h7zM36 24q12 8 0 16M41 18q20 14 0 28" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <defs>
+    <linearGradient id="frame" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#00d9ff"/><stop offset=".52" stop-color="#315cff"/><stop offset="1" stop-color="#d000ff"/></linearGradient>
+    <linearGradient id="wave" x1="0" y1="0" x2="1" y2="0"><stop stop-color="#00eaff"/><stop offset="1" stop-color="#e12cff"/></linearGradient>
+    <linearGradient id="keys" x1="0" y1="0" x2="1" y2="0"><stop stop-color="#00dfff"/><stop offset=".5" stop-color="#784bff"/><stop offset="1" stop-color="#e000ef"/></linearGradient>
+  </defs>
+  <rect x="4" y="4" width="120" height="120" rx="25" fill="#090d20" stroke="url(#frame)" stroke-width="4"/>
+  <g fill="none" stroke="url(#wave)" stroke-linecap="round" stroke-width="5">
+    <path d="M15 49v15M24 39v35M33 31v51M95 31v51M104 39v35M113 49v15"/>
+  </g>
+  <path d="M43 47h12l17-14v62L55 81H43z" fill="#f5f8ff"/>
+  <g fill="none" stroke="url(#wave)" stroke-linecap="round" stroke-width="5">
+    <path d="M80 47q11 17 0 34M87 38q19 26 0 52"/>
+  </g>
+  <g stroke="#10152d" stroke-width="3">
+    <rect x="17" y="91" width="27" height="21" rx="6" fill="#00dfff"/>
+    <rect x="50" y="91" width="27" height="21" rx="6" fill="#8050ff"/>
+    <rect x="83" y="91" width="27" height="21" rx="6" fill="#e000ef"/>
+  </g>
+  <path d="M22 96h17M55 96h17M88 96h17" stroke="#fff" stroke-opacity=".65" stroke-width="2" stroke-linecap="round"/>
+</svg>
