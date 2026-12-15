@@ -155,6 +155,59 @@ async function removeDuplicateSoundboardModules() {
   if (globalThis.__soundboardSeenNullSinks) globalThis.__soundboardSeenNullSinks.clear();
 }
 
+async function ensureFluxerMicrophone() {
+  const sourcesOutput = await runPactl(["list", "short", "sources"]);
+  if (!sourcesOutput) {
+    streamDeck.logger.warn("Cannot inspect audio sources; Fluxer virtual microphone was not created.");
+    return;
+  }
+  const sources = sourcesOutput.split(/\r?\n/).filter(Boolean).map((line) => line.trim().split(/\s+/)[1]).filter(Boolean);
+  const microphoneSource = sources.find((name) =>
+    name.includes("GoXLRMini") && name.includes("Headset") && !name.endsWith(".monitor")
+  );
+  if (!microphoneSource) {
+    streamDeck.logger.warn("GoXLR headset microphone source not found; Fluxer microphone loopback was not created.");
+    return;
+  }
+
+  let modulesOutput = await runPactl(["list", "short", "modules"]);
+  if (!modulesOutput) {
+    streamDeck.logger.warn("Cannot inspect audio modules; Fluxer microphone setup was skipped.");
+    return;
+  }
+  const loopbackExists = modulesOutput.split(/\r?\n/).some((line) => {
+    const trimmed = line.trim();
+    return trimmed.includes("module-loopback") &&
+      trimmed.includes("source=" + microphoneSource) &&
+      trimmed.includes("sink=soundboard_fluxer");
+  });
+  if (!loopbackExists) {
+    const loaded = await runPactlCommand([
+      "load-module", "module-loopback",
+      "source=" + microphoneSource,
+      "sink=soundboard_fluxer",
+      "latency_msec=20"
+    ]);
+    if (loaded) streamDeck.logger.info("Connected GoXLR microphone to Soundboard Fluxer.");
+    else streamDeck.logger.warn("Could not connect GoXLR microphone to Soundboard Fluxer.");
+  }
+
+  modulesOutput = await runPactl(["list", "short", "modules"]);
+  const remapExists = Boolean(modulesOutput) && modulesOutput.split(/\r?\n/).some((line) =>
+    line.includes("module-remap-source") && line.includes("source_name=soundboard_fluxer_mic")
+  );
+  if (!remapExists) {
+    const loaded = await runPactlCommand([
+      "load-module", "module-remap-source",
+      "master=soundboard_fluxer.monitor",
+      "source_name=soundboard_fluxer_mic",
+      "source_properties=device.description=Soundboard\\ Fluxer\\ Mikrofon"
+    ]);
+    if (loaded) streamDeck.logger.info("Created virtual Fluxer microphone source soundboard_fluxer_mic.");
+    else streamDeck.logger.warn("Could not create virtual Fluxer microphone source.");
+  }
+}
+
 async function ensureVirtualInputs() {
   if (virtualInputsPromise) return virtualInputsPromise;
   virtualInputsPromise = (async () => {
@@ -171,6 +224,7 @@ async function ensureVirtualInputs() {
       }
     }
     sinks = await listSinkNames() || sinks;
+    if (sinks.includes("soundboard_fluxer")) await ensureFluxerMicrophone();
     const headphoneSink = sinks.find((name) => name.includes("GoXLRMini") && name.includes("Headphones"));
     if (!sinks.includes("soundboard_both")) {
       const slaves = ["soundboard_discord", "soundboard_fluxer"];
