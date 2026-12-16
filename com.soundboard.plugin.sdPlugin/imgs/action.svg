@@ -1,4 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <rect width="64" height="64" fill="#000000"/>
   <defs>
     <linearGradient id="neon" x1="7" y1="8" x2="57" y2="56" gradientUnits="userSpaceOnUse">
       <stop stop-color="#35e5ff"/>
