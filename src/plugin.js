@@ -353,7 +353,7 @@ class SoundboardAction extends SingletonAction {
         streamDeck.logger.info("Persisted settings for " + String(actionContext) + ": " + String(ev.payload.settings?.file || "<none>"));
       } catch (error) {
         streamDeck.logger.error("Could not persist settings: " + error);
-        await ev.action?.showAlert?.().catch(() => {});
+        // Keep recoverable inspector errors in the plugin log; showAlert creates a persistent yellow warning badge on the Stream Deck key.
       }
     }
     if (ev.payload?.type === "loadPersistedSettings") {
@@ -378,7 +378,7 @@ class SoundboardAction extends SingletonAction {
         streamDeck.logger.info("Opened sound folder: " + SOUNDS_DIR);
       } catch (error) {
         streamDeck.logger.error("Cannot open sound folder: " + error);
-        await ev.action?.showAlert?.().catch(() => {});
+        // Keep folder-opening errors in the plugin log; do not mark the Stream Deck key with a persistent warning badge.
       }
     }
   }
