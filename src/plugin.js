@@ -1,4 +1,4 @@
-import streamDeck, { SingletonAction } from "@elgato/streamdeck";
+import streamDeck, { action, SingletonAction } from "@elgato/streamdeck";
 import { spawn } from "node:child_process";
 import { mkdir, readdir, access, stat, readFile, writeFile } from "node:fs/promises";
 import { readFileSync } from "node:fs";
@@ -301,7 +301,6 @@ function launchPlayer(command, args, env) {
   });
 }
 class SoundboardAction extends SingletonAction {
-  manifestId = "com.soundboard.plugin.play";
   async onKeyDown(ev) {
     const hostSettings = ev.payload?.settings;
     const settings = hostSettings && Object.keys(hostSettings).length ? hostSettings : await storedSettings(ev.context);
@@ -383,6 +382,9 @@ class SoundboardAction extends SingletonAction {
     }
   }
 }
+// Register the manifest UUID through the official SDK action decorator.
+// A plain manifestId class field is not recognized by @elgato/streamdeck v2.
+action({ UUID: "com.soundboard.plugin.play" })(SoundboardAction);
 streamDeck.actions.registerAction(new SoundboardAction());
 streamDeck.connect();
 ensureSoundsDir().catch((error) => streamDeck.logger.error("Cannot create sound folder: " + error));
