@@ -309,11 +309,14 @@ class SoundboardAction extends SingletonAction {
     const file = safeMp3(settings.file);
     if (!file) {
       streamDeck.logger.warn("No valid MP3 configured for action context " + ev.context);
-      await ev.action.showAlert();
+      streamDeck.logger.warn("Playback skipped because no valid MP3 is configured.");
       return;
     }
     const fullPath = path.resolve(SOUNDS_DIR, ...file.split("/"));
-    if (!fullPath.startsWith(SOUNDS_DIR + path.sep)) { await ev.action.showAlert(); return; }
+    if (!fullPath.startsWith(SOUNDS_DIR + path.sep)) {
+      streamDeck.logger.warn("Playback blocked because the MP3 path is outside the sound folder.");
+      return;
+    }
     try {
       await access(fullPath);
       const volume = Math.max(0, Math.min(100, Number(settings.volume ?? 100)));
@@ -332,10 +335,9 @@ class SoundboardAction extends SingletonAction {
       const played = process.env.FLATPAK_ID
         ? await launchPlayer("flatpak-spawn", ["--host", "bash", ...commandArgs], process.env)
         : await launchPlayer("bash", commandArgs, process.env);
-      if (!played) await ev.action.showAlert();
+      if (!played) streamDeck.logger.warn("Playback failed; see the audio process error above.");
     } catch (error) {
       streamDeck.logger.error("Soundboard playback failed for " + file + ": " + error);
-      await ev.action.showAlert();
     }
   }
   async onPropertyInspectorDidAppear(ev) {
